@@ -1,0 +1,10 @@
+{
+  "name": "初出しりとり索引台帳",
+  "short_name": "初出索引",
+  "description": "初出しりとり用の保有単語五十音索引・即時コピー・使用記録台帳",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#F9F9F7",
+  "theme_color": "#F9F9F7",
+  "lang": "ja"
+}

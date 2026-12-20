@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#F9F9F7">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>初出しりとり索引台帳</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="page-shell">
+    <!-- ヘッダー：台帳タイトル・集計数値・主要操作 -->
+    <header class="site-header">
+      <div class="header-identity">
+        <h1 class="site-title">初出しりとり索引台帳</h1>
+        <div class="header-metrics tabular" id="headerMetrics">
+          <span>保有 <strong id="metricUnused">0</strong></span>
+          <span class="sep">/</span>
+          <span>ん終 <strong id="metricUnusedN">0</strong></span>
+          <span class="sep">/</span>
+          <span>使用済 <strong id="metricUsed">0</strong></span>
+          <span class="sep" id="syncTimeSep" hidden>/</span>
+          <span id="metricSyncTime" hidden>同期 <time id="lastSyncLabel">--</time></span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <nav class="primary-tabs" aria-label="表示切替">
+          <button type="button" class="tab-btn is-active" data-view="index" id="tabViewIndex">五十音索引</button>
+          <button type="button" class="tab-btn" data-view="used" id="tabViewUsed">使用済一覧</button>
+        </nav>
+
+        <div class="action-group">
+          <button type="button" class="btn" id="btnSyncDiscord" title="Discordの#初出用から新着単語を取得">Discord同期</button>
+          <button type="button" class="btn" id="btnOpenAdd">単語を追加</button>
+          <button type="button" class="btn" id="btnOpenSettings">接続設定</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 直前操作フィードバック＆バック（取り消し）バー -->
+    <div class="undo-bar" id="undoBar" hidden>
+      <div class="undo-info">
+        <span class="undo-status" id="undoStatusText">コピー・使用記録済</span>
+        <code class="undo-word tabular" id="undoWordPreview"></code>
+      </div>
+      <div class="undo-actions">
+        <button type="button" class="btn btn-accent" id="btnUndoAction">直前の使用を取り消す</button>
+        <button type="button" class="btn-text" id="btnDismissUndo" aria-label="閉じる">閉じる</button>
+      </div>
+    </div>
+
+    <!-- 通信状態・エラー通知行 -->
+    <div class="notice-strip" id="noticeStrip" hidden>
+      <span id="noticeText"></span>
+      <button type="button" class="btn-text" id="btnCloseNotice">閉じる</button>
+    </div>
+
+    <!-- メインビュー1：五十音索引 ＋ 単語送信リスト（非対称2カラム） -->
+    <main class="workspace-grid" id="viewIndex">
+      <!-- 左盤面：五十音マトリクス -->
+      <section class="matrix-pane" aria-label="五十音保有数一覧">
+        <div class="pane-toolbar">
+          <div class="segmented-control" role="tablist" aria-label="集計軸">
+            <button type="button" class="seg-btn is-active" data-axis="head1">頭文字</button>
+            <button type="button" class="seg-btn" data-axis="tail1">終わりの文字</button>
+            <button type="button" class="seg-btn" data-axis="pre_n_char">ん直前の文字</button>
+          </div>
+
+          <div class="toolbar-right-meta">
+            <label class="inline-check" id="wrapExcludeN" title="頭文字で探す際、「ん」で終わる単語を集計・一覧から除外します">
+              <input type="checkbox" id="chkExcludeN">
+              <span>「ん」終わりを除く</span>
+            </label>
+            <button type="button" class="sum-cell-btn" id="btnTotalCell" title="クリックで選択解除（全件表示）">
+              <span class="sc-num tabular" id="matrixTotalCount">0</span>
+              <span class="sc-lbl">計</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="gojuon-stage" id="matricesContainer">
+          <!-- JSで参照画像準拠の右→左 五十音表（PC:10列一体 / スマホ:上段あ〜な・下段は〜わ 2段分割）＋小書き・長音を描画 -->
+        </div>
+      </section>
+
+      <!-- 右盤面：選択文字の単語リスト（ワンタップコピー） -->
+      <section class="words-pane" id="wordsPane" aria-label="該当単語一覧">
+        <div class="words-pane-header">
+          <div class="selected-heading-row">
+            <h2 class="pane-heading" id="selectedKanaTitle">すべての保有単語</h2>
+            <span class="count-meta tabular" id="selectedKanaCount">0 件</span>
+          </div>
+
+          <div class="filter-bar">
+            <input
+              type="search"
+              id="inputQuickSearch"
+              class="text-input"
+              placeholder="読み・単語・頭2文字・補足で絞り込み"
+              autocomplete="off"
+            >
+            <button type="button" class="btn" id="btnClearSelection" hidden>選択解除</button>
+          </div>
+
+          <div class="copy-options-row">
+            <span class="meta-note">単語行をクリックすると即座にコピーし、使用時刻を記録します</span>
+            <label class="inline-check" title="OFFにすると -# から始まる補足行を除いた本体のみコピーします">
+              <input type="checkbox" id="chkCopyFull" checked>
+              <span>補足(-#)も含め全文コピー</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="word-list" id="unusedWordList" role="list">
+          <!-- JSで単語カードを描画 -->
+        </div>
+      </section>
+    </main>
+
+    <!-- メインビュー2：使用済み単語一覧台帳 -->
+    <section class="ledger-section" id="viewUsed" hidden aria-label="使用済み単語一覧">
+      <div class="ledger-toolbar">
+        <div>
+          <h2 class="pane-heading">使用済単語台帳</h2>
+          <p class="meta-note">元メッセージ掲載時刻と実際の使用時刻の記録一覧。誤操作時は「未使用に戻す」で復元できます。</p>
+        </div>
+        <div class="ledger-controls">
+          <input
+            type="search"
+            id="inputUsedSearch"
+            class="text-input"
+            placeholder="使用済単語・読み・補足を検索"
+            autocomplete="off"
+          >
+          <select id="selectUsedSort" class="select-input">
+            <option value="used_desc">使用時刻が新しい順</option>
+            <option value="posted_desc">掲載時刻が新しい順</option>
+            <option value="reading_asc">五十音順</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="ledger-table-wrap">
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th>単語全文 / 補足</th>
+              <th>読み・文字情報</th>
+              <th>元メッセージ掲載時刻</th>
+              <th>使用時刻</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="usedTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="site-footer">
+      <span class="meta-note" id="connectionModeLabel">動作モード: 確認中</span>
+      <span class="meta-note tabular" id="syncQueueStatus">未送信キュー: 0</span>
+    </footer>
+  </div>
+
+  <!-- モーダル1：単語の手動登録 / 読み・補足の編集 -->
+  <div class="modal-backdrop" id="wordModal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="wordModalTitle">
+      <div class="modal-header">
+        <h2 class="pane-heading" id="wordModalTitle">単語の編集</h2>
+        <button type="button" class="btn-text" data-close-modal="wordModal">閉じる</button>
+      </div>
+      <form id="wordForm" class="modal-body">
+        <input type="hidden" id="editWordId">
+
+        <div class="form-field">
+          <label for="editRawText">送信テキスト全文（コピー対象）</label>
+          <textarea id="editRawText" class="textarea-input" rows="3" required placeholder="例: エアーびんよよ&#10;-# ちいかわ"></textarea>
+        </div>
+
+        <div class="form-field">
+          <div class="label-row">
+            <label for="editReading">読み（ひらがな・長音「ー」）</label>
+            <button type="button" class="btn-text" id="btnAutoAnalyzeReading">本文から読みを再解析</button>
+          </div>
+          <input type="text" id="editReading" class="text-input" required placeholder="例: えあーびんよよ">
+          <div class="reading-preview tabular" id="readingMetricsPreview">
+            始: - / 頭2文字: - / 終: - / ん終: いいえ
+          </div>
+        </div>
+
+        <div class="form-field">
+          <label for="editNote">補足メモ（一覧表示用）</label>
+          <input type="text" id="editNote" class="text-input" placeholder="例: ちいかわ">
+        </div>
+
+        <div class="form-field" id="wrapPostToDiscord">
+          <label class="inline-check">
+            <input type="checkbox" id="chkPostToDiscord" checked>
+            <span>Discordの #初出用（ん終わりは #ん終わり初出）にも同時投稿する</span>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-text text-danger" id="btnDeleteWord" hidden>削除する</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn" data-close-modal="wordModal">キャンセル</button>
+            <button type="submit" class="btn btn-accent" id="btnSaveWord">保存する</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- モーダル2：Googleスプレッドシート(GAS)接続設定＆初期インポート -->
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+      <div class="modal-header">
+        <h2 class="pane-heading" id="settingsModalTitle">データベース接続設定</h2>
+        <button type="button" class="btn-text" data-close-modal="settingsModal">閉じる</button>
+      </div>
+      <form id="settingsForm" class="modal-body">
+        <p class="meta-note">
+          Googleスプレッドシートに設置した Google Apps Script (GAS) の「ウェブアプリURL」と、`config` シートで設定した「合言葉（API_PASSCODE）」を入力します。設定はこの端末のブラウザにのみ保存されます。
+        </p>
+
+        <div class="form-field">
+          <label for="inputGasUrl">GAS ウェブアプリ URL</label>
+          <input type="url" id="inputGasUrl" class="text-input" placeholder="https://script.google.com/macros/s/xxxxxx/exec">
+        </div>
+
+        <div class="form-field">
+          <label for="inputPasscode">合言葉（API_PASSCODE）</label>
+          <input type="password" id="inputPasscode" class="text-input" placeholder="configシートのAPI_PASSCODE">
+        </div>
+
+        <div class="import-box">
+          <div class="import-box-title">初期データの一括登録（初回のみ）</div>
+          <p class="meta-note">
+            PC内の <code>shiritori_helper/data/initial_words.json</code>（既存の未使⽤94件＋使用済347件）を選択してスプレッドシートへ一括登録できます。
+          </p>
+          <div class="import-controls">
+            <input type="file" id="inputImportFile" accept=".json,application/json">
+            <button type="button" class="btn" id="btnRunImport">スプレッドシートへ一括登録</button>
+          </div>
+          <div class="meta-note tabular" id="importStatusMsg"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-text" id="btnClearLocalCache">端末キャッシュを再取得</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn" data-close-modal="settingsModal">キャンセル</button>
+            <button type="submit" class="btn btn-accent">設定を保存して接続</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

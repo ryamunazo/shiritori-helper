@@ -1,0 +1,1098 @@
+/* ==========================================================================
+   初出しりとり索引台帳 — Human-Crafted Web Design v3.0 (Tone C: Tactile × 五十音キーカラー)
+   ・4段階文字階層厳守 / グラデーション・ドロップシャドウ排除 / 60ms機械的レスポンス
+   ・参照五十音表準拠：[数値 | かな] 分割セル・行別キーカラー・PC10列(右→左) / スマホ5列2段組
+   ========================================================================== */
+
+:root {
+  /* Base Surface & Ink (Tone C: Tactile - 明快な白紙面と1.5px枠線) */
+  --bg-canvas: #FFFFFF;
+  --bg-page: #F6F7F9;
+  --bg-subtle: #F0F2F5;
+  --ink-primary: #111827;
+  --ink-secondary: #525866;
+  --ink-Zero: #9CA3AF;
+  --border-line: #D5D9E0;
+  --border-strong: #111827;
+  --accent-primary: #3162E8;
+  --active-row-color: #3162E8;
+
+  /* 行別キーカラー（参照画像の配色トークン） */
+  --k-a: #3162E8;
+  --k-ka: #1D9CE0;
+  --k-ga: #0EB4D6;
+  --k-sa: #05C77E;
+  --k-za: #06BE2A;
+  --k-ta: #75C700;
+  --k-da: #AEC900;
+  --k-na: #F0A500;
+  --k-ha: #F28118;
+  --k-ba: #ED6327;
+  --k-ma: #EE5D96;
+  --k-pa: #E23C55;
+  --k-ya: #B544F2;
+  --k-ra: #7C38E8;
+  --k-wa: #5742E6;
+  --k-meta: #55565A;
+  --k-sub: #476C8A;
+
+  /* Typography Scale (Strict 4-step ONLY) */
+  --text-display: clamp(1.375rem, 2.3vw, 1.75rem);
+  --text-heading: 1.125rem;
+  --text-body: 0.9375rem;
+  --text-meta: 0.75rem;
+
+  /* Spacing Rhythm (Asymmetric Contrast) */
+  --space-tight: 8px;
+  --space-base: 16px;
+  --space-block: 36px;
+  --space-breath: 84px;
+
+  /* Tactile Properties */
+  --radius-base: 4px;
+  --transition-response: 60ms linear;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0;
+  font-family: "Inter", "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+  font-size: var(--text-body);
+  line-height: 1.75;
+  color: var(--ink-primary);
+  background-color: var(--bg-page);
+  font-feature-settings: "palt" 1;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: break-word;
+  word-break: normal;
+  line-break: strict;
+}
+
+p,
+li {
+  margin: 0;
+  max-width: 36em;
+  overflow-wrap: anywhere;
+}
+
+button,
+.tag {
+  font-family: inherit;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tabular,
+time,
+code {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   骨格レイアウト（余白の疎密・非対称2カラム）
+   ========================================================================== */
+
+.page-shell {
+  max-width: 1420px;
+  margin: 0 auto;
+  padding: var(--space-base) clamp(10px, 2.2vw, 28px) var(--space-breath);
+}
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-base);
+  padding: 12px var(--space-base);
+  background-color: var(--bg-canvas);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-base);
+}
+
+.header-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-base);
+}
+
+.site-title {
+  font-size: var(--text-display);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.header-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+  font-size: var(--text-meta);
+  color: var(--ink-secondary);
+}
+
+.header-metrics strong {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.header-metrics .sep {
+  color: var(--border-line);
+}
+
+.header-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.primary-tabs {
+  display: inline-flex;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-base);
+  background-color: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.tab-btn {
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: var(--text-body);
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: background-color var(--transition-response), color var(--transition-response);
+}
+
+.tab-btn:hover {
+  color: var(--ink-primary);
+}
+
+.tab-btn:active {
+  transform: translateY(1px);
+}
+
+.tab-btn.is-active {
+  background-color: var(--ink-primary);
+  color: var(--bg-canvas);
+  font-weight: 600;
+}
+
+.action-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+}
+
+/* ==========================================================================
+   ボタン・フォーム部品
+   ========================================================================== */
+
+.btn {
+  appearance: none;
+  border: 1.5px solid var(--border-line);
+  border-radius: var(--radius-base);
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: var(--text-body);
+  font-weight: 500;
+  line-height: 1.4;
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: border-color var(--transition-response), background-color var(--transition-response), color var(--transition-response);
+}
+
+.btn:hover {
+  border-color: var(--border-strong);
+  background-color: var(--bg-subtle);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.btn-accent {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-primary);
+  color: var(--bg-canvas);
+}
+
+.btn-accent:hover {
+  border-color: var(--border-strong);
+  background-color: var(--border-strong);
+  color: var(--bg-canvas);
+}
+
+.btn-text {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: var(--text-meta);
+  padding: 4px 6px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--transition-response);
+}
+
+.btn-text:hover {
+  color: var(--ink-primary);
+}
+
+.btn-text:active {
+  transform: translateY(1px);
+}
+
+.text-input,
+.select-input,
+.textarea-input {
+  width: 100%;
+  border: 1.5px solid var(--border-line);
+  border-radius: var(--radius-base);
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: inherit;
+  font-size: var(--text-body);
+  padding: 7px 10px;
+  transition: border-color var(--transition-response);
+}
+
+.text-input:focus,
+.select-input:focus,
+.textarea-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+}
+
+.inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-meta);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.inline-check input[type="checkbox"] {
+  accent-color: var(--accent-primary);
+  margin: 0;
+  width: 15px;
+  height: 15px;
+}
+
+/* ==========================================================================
+   直前バック（Undo）バー & 通知行
+   ========================================================================== */
+
+.undo-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+  margin-top: var(--space-tight);
+  padding: 10px var(--space-base);
+  border: 1.5px solid var(--accent-primary);
+  border-radius: var(--radius-base);
+  background-color: var(--bg-canvas);
+}
+
+.undo-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+  min-width: 0;
+}
+
+.undo-status {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--accent-primary);
+}
+
+.undo-word {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--ink-primary);
+  max-width: 42ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.undo-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.notice-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+  margin-top: var(--space-tight);
+  padding: 8px var(--space-base);
+  border: 1.5px solid var(--border-line);
+  border-radius: var(--radius-base);
+  background-color: var(--bg-canvas);
+  font-size: var(--text-meta);
+  color: var(--ink-primary);
+}
+
+/* ==========================================================================
+   非対称2カラム・メインワークスペース (左: 五十音盤面 1.55 : 右: 単語リスト 1)
+   ========================================================================== */
+
+.workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.58fr) minmax(340px, 1fr);
+  gap: var(--space-block);
+  margin-top: var(--space-base);
+  align-items: start;
+}
+
+.matrix-pane {
+  background-color: var(--bg-canvas);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-base);
+  padding: var(--space-base);
+}
+
+.pane-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+  margin-bottom: var(--space-base);
+}
+
+.toolbar-right-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-base);
+}
+
+.segmented-control {
+  display: inline-flex;
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-base);
+  background-color: var(--bg-subtle);
+  overflow: hidden;
+}
+
+.seg-btn {
+  border: 0;
+  border-right: 1px solid var(--border-line);
+  background: transparent;
+  color: var(--ink-secondary);
+  font-size: var(--text-body);
+  padding: 6px 12px;
+  cursor: pointer;
+  transition: background-color var(--transition-response), color var(--transition-response);
+}
+
+.seg-btn:last-child {
+  border-right: 0;
+}
+
+.seg-btn:hover {
+  color: var(--ink-primary);
+}
+
+.seg-btn:active {
+  transform: translateY(1px);
+}
+
+.seg-btn.is-active {
+  background-color: var(--accent-primary);
+  color: var(--bg-canvas);
+  font-weight: 600;
+}
+
+/* 「計」セルボタン（参照画像右上の [0 | 計] を再現） */
+.sum-cell-btn {
+  appearance: none;
+  display: inline-grid;
+  grid-template-columns: minmax(38px, auto) 34px;
+  align-items: stretch;
+  padding: 0;
+  height: 34px;
+  border: 1.5px solid var(--border-strong);
+  background-color: var(--bg-canvas);
+  cursor: pointer;
+  transition: transform var(--transition-response);
+}
+
+.sum-cell-btn:active {
+  transform: translateY(1px);
+}
+
+.sum-cell-btn .sc-num {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 7px;
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--ink-primary);
+  background-color: var(--bg-canvas);
+}
+
+.sum-cell-btn .sc-lbl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: #FFFFFF;
+  background-color: var(--k-meta);
+}
+
+/* ==========================================================================
+   参照画像準拠・右→左 五十音表（PC: 10列一体 / スマホ: 5列×上下2段に自動変形）
+   ========================================================================== */
+
+.gojuon-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-base);
+}
+
+/* PCでは [左半: わ〜は (5列)] と [右半: な〜あ (5列)] が隙間なく横一列(10列)に結合 */
+.gojuon-main-board {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  width: 100%;
+}
+
+.gojuon-half {
+  flex: 1 1 50%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.gojuon-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 各5音グループ（清音ブロック・濁音ブロック・半濁音ブロック・ん終ブロック）の外枠太線 */
+.kana-box-group {
+  border: 1.5px solid var(--border-strong);
+  margin-left: -1.5px;
+}
+
+.kana-box-group + .kana-box-group {
+  margin-top: -1.5px;
+}
+
+.gojuon-half:first-child .gojuon-col:first-child .kana-box-group {
+  margin-left: 0;
+}
+
+/* 空白スペーサー行（な行の下や、ら・や行の下など枠線のない余白） */
+.kana-void-spacer {
+  height: 34px;
+}
+
+/* や行の2・4段目にある白抜きの空枠セル */
+.kana-blank-cell {
+  height: 34px;
+  background-color: var(--bg-canvas);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+/* [ 数値 | かな ] の2分割セル本体 */
+.split-kana-cell {
+  appearance: none;
+  width: 100%;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(17, 24, 39, 0.22);
+  display: grid;
+  grid-template-columns: 1fr 46%;
+  align-items: stretch;
+  background-color: var(--bg-canvas);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform var(--transition-response);
+}
+
+.kana-box-group .split-kana-cell:last-child {
+  border-bottom: 0;
+}
+
+.split-kana-cell:hover .sk-num {
+  background-color: var(--bg-subtle);
+}
+
+.split-kana-cell:active {
+  transform: translateY(1px);
+}
+
+/* 左側：保有数エリア */
+.split-kana-cell .sk-num {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 6px 0 3px;
+  font-size: var(--text-body);
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  border-right: 1px solid rgba(17, 24, 39, 0.16);
+  min-width: 0;
+}
+
+.split-kana-cell.is-zero .sk-num {
+  color: var(--ink-Zero);
+  font-weight: 400;
+}
+
+.split-kana-cell.has-stock .sk-num {
+  color: var(--ink-primary);
+  font-weight: 600;
+  background-color: #FAFBFD;
+}
+
+/* 右側：キーカラー背景＋白抜きかな文字エリア */
+.split-kana-cell .sk-char {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: #FFFFFF;
+  background-color: var(--cell-color, var(--k-meta));
+  line-height: 1;
+}
+
+.split-kana-cell.is-compact-lbl .sk-char {
+  font-size: var(--text-meta);
+  letter-spacing: -0.03em;
+}
+
+/* 選択中セル：左側の数値エリアもキーカラーに反転して一目で選択位置を表示 */
+.split-kana-cell.is-selected {
+  outline: 2.5px solid var(--border-strong);
+  outline-offset: -2px;
+  z-index: 2;
+  position: relative;
+}
+
+.split-kana-cell.is-selected .sk-num {
+  background-color: var(--border-strong);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+/* 補助ブロック：長音・促音・拗音（小書き）バー */
+.sub-phonetic-panel {
+  border-top: 1px solid var(--border-line);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.sub-phonetic-title {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.sub-phonetic-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+  border-top: 1.5px solid var(--border-strong);
+  border-left: 1.5px solid var(--border-strong);
+}
+
+.sub-phonetic-grid .split-kana-cell {
+  border-right: 1.5px solid var(--border-strong);
+  border-bottom: 1.5px solid var(--border-strong);
+}
+
+/* ==========================================================================
+   右カラム：選択文字の単語一覧（行キーカラー連動アクセント）
+   ========================================================================== */
+
+.words-pane {
+  position: sticky;
+  top: var(--space-base);
+  border: 1.5px solid var(--border-strong);
+  border-top: 5px solid var(--active-row-color);
+  border-radius: var(--radius-base);
+  background-color: var(--bg-canvas);
+}
+
+.words-pane-header {
+  padding: var(--space-base);
+  border-bottom: 1px solid var(--border-line);
+  background-color: var(--bg-subtle);
+}
+
+.selected-heading-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+  margin-bottom: var(--space-tight);
+}
+
+.pane-heading {
+  font-size: var(--text-heading);
+  line-height: 1.4;
+}
+
+.count-meta {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--ink-secondary);
+}
+
+.filter-bar {
+  display: flex;
+  gap: var(--space-tight);
+  margin-bottom: var(--space-tight);
+}
+
+.copy-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+}
+
+.meta-note {
+  font-size: var(--text-meta);
+  color: var(--ink-secondary);
+  line-height: 1.5;
+}
+
+.word-list {
+  max-height: calc(100vh - 210px);
+  overflow-y: auto;
+}
+
+.word-item {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-line);
+  border-left: 4px solid var(--word-key-color, var(--border-line));
+  background-color: var(--bg-canvas);
+  transition: background-color var(--transition-response);
+}
+
+.word-item:last-child {
+  border-bottom: 0;
+}
+
+.word-item:hover {
+  background-color: var(--bg-subtle);
+}
+
+.word-copy-trigger {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 11px 14px;
+  cursor: pointer;
+  white-space: normal;
+  overflow: visible;
+}
+
+.word-copy-trigger:active {
+  transform: translateY(1px);
+}
+
+.word-meta-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-meta);
+  color: var(--ink-secondary);
+  margin-bottom: 4px;
+}
+
+.kana-key-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: #FFFFFF;
+  background-color: var(--chip-color, var(--k-meta));
+  border-radius: 2px;
+}
+
+.phonetic-tag {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px solid var(--border-line);
+  border-radius: 2px;
+  background-color: var(--bg-subtle);
+  color: var(--ink-primary);
+  font-size: var(--text-meta);
+}
+
+.phonetic-tag.is-n-end {
+  border-color: var(--k-meta);
+  background-color: var(--k-meta);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.phonetic-tag.needs-check {
+  border-style: dashed;
+  border-color: var(--k-pa);
+  color: var(--k-pa);
+  background-color: var(--bg-canvas);
+}
+
+.word-surface {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--ink-primary);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.word-reading-line {
+  font-size: var(--text-meta);
+  color: var(--ink-secondary);
+  margin-top: 2px;
+  word-break: break-all;
+}
+
+.word-note-line {
+  font-size: var(--text-meta);
+  color: var(--ink-secondary);
+  margin-top: 4px;
+  padding-left: 8px;
+  border-left: 2px solid var(--border-line);
+}
+
+.word-side-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 8px 10px;
+  border-left: 1px solid var(--border-line);
+}
+
+.empty-state {
+  padding: var(--space-block) var(--space-base);
+  text-align: center;
+  font-size: var(--text-body);
+  color: var(--ink-secondary);
+}
+
+/* ==========================================================================
+   使用済み単語一覧台帳 (Ledger View)
+   ========================================================================== */
+
+.ledger-section {
+  margin-top: var(--space-base);
+  background-color: var(--bg-canvas);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-base);
+  padding: var(--space-base);
+}
+
+.ledger-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-base);
+  margin-bottom: var(--space-base);
+}
+
+.ledger-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+}
+
+.ledger-controls .text-input {
+  width: 240px;
+}
+
+.ledger-controls .select-input {
+  width: 190px;
+}
+
+.ledger-table-wrap {
+  border: 1.5px solid var(--border-strong);
+  border-radius: 2px;
+  overflow-x: auto;
+  background-color: var(--bg-canvas);
+}
+
+.ledger-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: var(--text-body);
+}
+
+.ledger-table th {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--ink-primary);
+  background-color: var(--bg-subtle);
+  padding: 10px 12px;
+  border-bottom: 1.5px solid var(--border-strong);
+  white-space: nowrap;
+}
+
+.ledger-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-line);
+  vertical-align: top;
+}
+
+.ledger-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.ledger-table tr:hover td {
+  background-color: var(--bg-subtle);
+}
+
+.time-cell {
+  font-size: var(--text-meta);
+  color: var(--ink-secondary);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   フッター・モーダル
+   ========================================================================== */
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-tight);
+  margin-top: var(--space-breath);
+  padding-top: var(--space-base);
+  border-top: 1px solid var(--border-line);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: rgba(17, 24, 39, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-base);
+}
+
+.modal-dialog {
+  width: 100%;
+  max-width: 540px;
+  max-height: 92vh;
+  overflow-y: auto;
+  background-color: var(--bg-canvas);
+  border: 2px solid var(--border-strong);
+  border-radius: var(--radius-base);
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px var(--space-base);
+  border-bottom: 1px solid var(--border-line);
+  background-color: var(--bg-subtle);
+}
+
+.modal-body {
+  padding: var(--space-base);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-base);
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-field label {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.reading-preview {
+  font-size: var(--text-meta);
+  color: var(--ink-secondary);
+  padding: 6px 8px;
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-line);
+}
+
+.import-box {
+  padding: 12px;
+  border: 1px solid var(--border-line);
+  background-color: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.import-box-title {
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+
+.import-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight);
+}
+
+.import-controls input[type="file"] {
+  font-size: var(--text-meta);
+  max-width: 100%;
+}
+
+.modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-tight);
+  padding-top: var(--space-tight);
+  border-top: 1px solid var(--border-line);
+}
+
+.modal-footer-right {
+  display: flex;
+  gap: var(--space-tight);
+  margin-left: auto;
+}
+
+/* ==========================================================================
+   レスポンシブ設計：タブレット＆スマホ（参照画像2枚目の上下2段・5列配置へ自動変形）
+   ========================================================================== */
+
+@media (max-width: 1120px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-base);
+  }
+
+  .words-pane {
+    position: static;
+  }
+
+  .word-list {
+    max-height: none;
+  }
+}
+
+/* 760px以下（スマホ縦・小型画面）では参照画像2枚目と同じく
+   上段=[な・た・さ・か・あ (+だ・ざ・が)]、下段=[わ・ら・や・ま・は (+ん終・ぱ・ば〜ゔ)] の5列×2段組に変形 */
+@media (max-width: 760px) {
+  .gojuon-main-board {
+    flex-direction: column-reverse;
+    gap: var(--space-base);
+  }
+
+  .gojuon-half {
+    width: 100%;
+    flex: none;
+  }
+
+  .gojuon-half .gojuon-col:first-child .kana-box-group {
+    margin-left: 0;
+  }
+
+  .split-kana-cell,
+  .kana-blank-cell {
+    height: 38px;
+  }
+
+  .kana-void-spacer {
+    height: 0;
+    display: none;
+  }
+
+  .site-header {
+    padding: 10px 12px;
+  }
+
+  .header-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .matrix-pane {
+    padding: 12px 10px;
+  }
+
+  .ledger-controls,
+  .ledger-controls .text-input,
+  .ledger-controls .select-input {
+    width: 100%;
+  }
+}
