@@ -1032,6 +1032,113 @@ code {
 }
 
 /* ==========================================================================
+   PC大画面（1121px以上）：画面全体の縦スクロールをゼロにする1画面完結レイアウト
+   ========================================================================== */
+
+@media (min-width: 1121px) {
+  .page-shell {
+    height: 100vh;
+    padding: 10px clamp(12px, 2vw, 24px) 8px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .site-header {
+    flex: 0 0 auto;
+    padding: 8px 14px;
+  }
+
+  .undo-bar,
+  .notice-strip {
+    flex: 0 0 auto;
+    margin-top: 6px;
+    padding: 6px 12px;
+  }
+
+  .workspace-grid {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 10px;
+    gap: 18px;
+    align-items: stretch;
+  }
+
+  .matrix-pane {
+    padding: 10px 12px;
+    overflow-y: auto;
+  }
+
+  .pane-toolbar {
+    margin-bottom: 8px;
+  }
+
+  .gojuon-stage {
+    gap: 8px;
+  }
+
+  .split-kana-cell,
+  .kana-blank-cell {
+    height: 29px;
+  }
+
+  .sub-phonetic-panel {
+    padding-top: 8px;
+    gap: 4px;
+  }
+
+  .sub-phonetic-grid {
+    grid-template-columns: repeat(11, minmax(0, 1fr));
+  }
+
+  .words-pane {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .words-pane-header {
+    flex: 0 0 auto;
+    padding: 10px 12px;
+  }
+
+  .word-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+  }
+
+  .ledger-section {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin-top: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ledger-toolbar {
+    flex: 0 0 auto;
+    margin-bottom: 10px;
+  }
+
+  .ledger-table-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .site-footer {
+    flex: 0 0 auto;
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+}
+
+/* ==========================================================================
    レスポンシブ設計：タブレット＆スマホ（参照画像2枚目の上下2段・5列配置へ自動変形）
    ========================================================================== */
 
