@@ -158,6 +158,8 @@ const state = {
   selectedKana: null, // null = 全件, string = 特定文字, "__UNSET__" = 未設定
   excludeN: localStorage.getItem(STORAGE_KEYS.EXCLUDE_N) === "1",
   copyFull: localStorage.getItem(STORAGE_KEYS.COPY_FULL) !== "0",
+  pinMatrix: localStorage.getItem("shiritori_pin_matrix_v1") === "1",
+  wordFocusOpen: false,
   quickSearch: "",
   usedSearch: "",
   usedSort: "used_desc",
@@ -554,6 +556,8 @@ function normalizeWordRecord(w) {
 async function initApp() {
   document.getElementById("chkCopyFull").checked = state.copyFull;
   document.getElementById("chkExcludeN").checked = state.excludeN;
+  const pinChk = document.getElementById("chkPinMatrix");
+  if (pinChk) pinChk.checked = state.pinMatrix;
   bindEvents();
 
   // 1. まず localStorage キャッシュがあれば 0ms で即時描画
@@ -699,19 +703,35 @@ function createSplitKanaCell(ch, cnt, color) {
   `;
 
   btn.addEventListener("click", () => {
-    state.selectedKana = state.selectedKana === ch ? null : ch;
+    if (state.selectedKana === ch) {
+      state.selectedKana = null;
+      state.wordFocusOpen = false;
+    } else {
+      state.selectedKana = ch;
+      if (cnt > 0 && !state.pinMatrix && window.innerWidth < 780) {
+        state.wordFocusOpen = true;
+      }
+    }
+    syncFocusModeUI();
     renderMatrices();
     renderUnusedWordList();
-    if (state.selectedKana && cnt > 0 && window.innerWidth <= 1120) {
-      document.getElementById("wordsPane").scrollIntoView({ behavior: "auto", block: "start" });
-    }
+    const listEl = document.getElementById("unusedWordList");
+    if (listEl) listEl.scrollTop = 0;
   });
   return btn;
 }
 
-function buildHalfBoardElement(colsDef, counts, unusedNTotal) {
+function syncFocusModeUI() {
+  const ws = document.getElementById("viewIndex");
+  const reopenBtn = document.getElementById("btnReopenMatrix");
+  const active = Boolean(state.wordFocusOpen && !state.pinMatrix && state.selectedKana);
+  if (ws) ws.classList.toggle("is-word-focused", active);
+  if (reopenBtn) reopenBtn.hidden = !active;
+}
+
+function buildHalfBoardElement(colsDef, counts, unusedNTotal, extraClass = "") {
   const half = document.createElement("div");
-  half.className = "gojuon-half";
+  half.className = ("gojuon-half " + extraClass).trim();
 
   for (const colDef of colsDef) {
     const colEl = document.createElement("div");
@@ -764,19 +784,37 @@ function renderMatrices() {
     totalEl.textContent = String(eligible.length);
   }
 
+  // 細幅2タブの件数更新＆初期属性セット
+  const matrixPane = document.getElementById("matrixPane");
+  if (matrixPane && !matrixPane.getAttribute("data-mhalf")) {
+    matrixPane.setAttribute("data-mhalf", "right");
+  }
+  const sumCols = (colsDef) => {
+    let s = 0;
+    colsDef.forEach((c) => c.groups.forEach((g) => g.items.forEach((ch) => {
+      if (ch && ch !== "__N_END__") s += counts.get(ch) || 0;
+    })));
+    return s;
+  };
+  const rightSum = sumCols(GOJUON_RIGHT_HALF_COLS);
+  const leftSum = sumCols(GOJUON_LEFT_HALF_COLS);
+  const tabRight = document.querySelector('.mhalf-btn[data-mhalf="right"]');
+  const tabLeft = document.querySelector('.mhalf-btn[data-mhalf="left"]');
+  if (tabRight) tabRight.textContent = `あ〜な・濁音 (${rightSum})`;
+  if (tabLeft) tabLeft.textContent = `は〜わ・半濁・ん終 (${leftSum})`;
+
   const frag = document.createDocumentFragment();
 
-  // 1. メイン五十音表（PC: わ〜あ 10列一体 / スマホ: あ〜な上段・は〜わ下段の5列×2段）
+  // 1. メイン五十音表
   const mainBoard = document.createElement("div");
   mainBoard.className = "gojuon-main-board";
-  mainBoard.appendChild(buildHalfBoardElement(GOJUON_LEFT_HALF_COLS, counts, unusedNTotal));
-  mainBoard.appendChild(buildHalfBoardElement(GOJUON_RIGHT_HALF_COLS, counts, unusedNTotal));
+  mainBoard.appendChild(buildHalfBoardElement(GOJUON_LEFT_HALF_COLS, counts, unusedNTotal, "gojuon-half-left"));
+  mainBoard.appendChild(buildHalfBoardElement(GOJUON_RIGHT_HALF_COLS, counts, unusedNTotal, "gojuon-half-right"));
   frag.appendChild(mainBoard);
 
-  // 2. 補助バー：長音・促音・拗音（小書き）
+  // 2. 補助バー：長音・促音・拗音（必ず 6列×2段 = 12枠 に揃えて余り改行を防ぐ）
   const subPanel = document.createElement("div");
   subPanel.className = "sub-phonetic-panel";
-  subPanel.innerHTML = `<div class="sub-phonetic-title">長音・促音・拗音（小書き文字）</div>`;
   const subGrid = document.createElement("div");
   subGrid.className = "sub-phonetic-grid";
 
@@ -786,6 +824,11 @@ function renderMatrices() {
   }
   if (unsetCount > 0) {
     subGrid.appendChild(createSplitKanaCell("__UNSET__", unsetCount, "var(--k-meta)"));
+  } else {
+    const slot = document.createElement("div");
+    slot.className = "sub-empty-slot";
+    slot.setAttribute("aria-hidden", "true");
+    subGrid.appendChild(slot);
   }
   subPanel.appendChild(subGrid);
   frag.appendChild(subPanel);
@@ -875,8 +918,8 @@ function renderUnusedWordList() {
     row.style.setProperty("--word-key-color", wordKeyColor);
 
     const endSummary = w.ends_with_n
-      ? `終: ん (直前: ${w.pre_n_char || "-"})`
-      : `終: ${w.tail1 || "-"}`;
+      ? `→ ん (前:${w.pre_n_char || "-"})`
+      : `→ ${w.tail1 || "-"}`;
 
     const verifyTagHtml = !w.reading_verified
       ? `<span class="phonetic-tag needs-check">読み確認</span>`
@@ -889,16 +932,20 @@ function renderUnusedWordList() {
     copyBtn.className = "word-copy-trigger";
     copyBtn.title = "クリックしてクリップボードへコピー＆使用記録";
     copyBtn.innerHTML = `
-      <div class="word-meta-top tabular">
-        <span class="kana-key-chip" style="--chip-color:${wordKeyColor};">${escapeHtml(w.head1 || "?")}</span>
-        <span class="phonetic-tag">頭2: ${escapeHtml(w.head2 || "-")}</span>
-        <span class="${nTagClass}">→ ${escapeHtml(endSummary)}</span>
-        ${verifyTagHtml}
-        <time>${escapeHtml((w.posted_at || "").slice(0, 16))}</time>
+      <div class="word-row-main">
+        <div class="word-title-group">
+          <span class="kana-key-chip" style="--chip-color:${wordKeyColor};">${escapeHtml(w.head1 || "?")}</span>
+          <span class="word-surface">${escapeHtml(w.main_text || w.raw_text)}</span>
+        </div>
+        <div class="word-tail-group tabular">
+          ${verifyTagHtml}
+          <span class="${nTagClass}">${escapeHtml(endSummary)}</span>
+        </div>
       </div>
-      <div class="word-surface">${escapeHtml(w.main_text || w.raw_text)}</div>
-      <div class="word-reading-line">${escapeHtml(w.reading || "(読み未設定)")}</div>
-      ${w.note ? `<div class="word-note-line">${escapeHtml(w.note)}</div>` : ""}
+      <div class="word-row-sub">
+        <span class="word-reading-text">${escapeHtml(w.reading || "(読み未設定)")}</span>
+        ${w.note ? `<span class="word-note-inline">${escapeHtml(w.note)}</span>` : ""}
+      </div>
     `;
     copyBtn.addEventListener("click", () => handleUseWord(w.id));
 
@@ -1015,6 +1062,13 @@ async function handleUseWord(wordId) {
     label: word.main_text || word.raw_text.split("\n")[0],
   });
 
+  // 細窓・スマホで自動フォーカス中だった場合、コピー完了と同時に五十音表へ自動で戻して次ターンに備える
+  if (state.wordFocusOpen) {
+    state.wordFocusOpen = false;
+    state.selectedKana = null;
+    syncFocusModeUI();
+  }
+
   saveWordsCache();
   renderAll();
   renderUndoBar(copiedOk);
@@ -1114,11 +1168,29 @@ async function handleDiscordSync() {
 
     saveWordsCache();
     renderAll();
-    showNotice(
-      data.added_count > 0
-        ? `Discordから新しく ${data.added_count} 件の単語を取り込みました。`
-        : "Discordと同期完了（新着単語はありません）。"
-    );
+
+    if (data.dispatched) {
+      showNotice(data.message || "GitHub Actions でDiscord最新同期を起動しました。約20秒後に自動再読込します...");
+      for (const delayMs of [18000, 32000]) {
+        setTimeout(async () => {
+          try {
+            const refreshed = await callGasApi("list");
+            state.words = (refreshed.words || []).map(normalizeWordRecord);
+            if (refreshed.last_synced_at) state.lastSyncedAt = refreshed.last_synced_at;
+            saveWordsCache();
+            renderAll();
+          } catch (_) {}
+        }, delayMs);
+      }
+    } else if (data.message) {
+      showNotice(data.message);
+    } else {
+      showNotice(
+        data.added_count > 0
+          ? `Discordから新しく ${data.added_count} 件の単語を取り込みました。`
+          : "スプレッドシートの最新データを読み込みました。"
+      );
+    }
   } catch (err) {
     showNotice(`Discord同期エラー: ${err.message}`);
   } finally {
@@ -1209,10 +1281,42 @@ function bindEvents() {
   if (btnTotalCell) {
     btnTotalCell.addEventListener("click", () => {
       state.selectedKana = null;
+      state.wordFocusOpen = false;
+      syncFocusModeUI();
       renderMatrices();
       renderUnusedWordList();
     });
   }
+
+  // 細窓・スマホでフォーカスされた単語リストから「◀ 五十音表を開く」で戻る
+  const btnReopen = document.getElementById("btnReopenMatrix");
+  if (btnReopen) {
+    btnReopen.addEventListener("click", () => {
+      state.wordFocusOpen = false;
+      syncFocusModeUI();
+    });
+  }
+
+  // 「表を常時表示」ピン留めチェック
+  const chkPin = document.getElementById("chkPinMatrix");
+  if (chkPin) {
+    chkPin.addEventListener("change", (e) => {
+      state.pinMatrix = e.target.checked;
+      localStorage.setItem("shiritori_pin_matrix_v1", state.pinMatrix ? "1" : "0");
+      if (state.pinMatrix) state.wordFocusOpen = false;
+      syncFocusModeUI();
+    });
+  }
+
+  // 細幅用2ブロック切替タブ
+  document.querySelectorAll(".mhalf-btn[data-mhalf]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.getAttribute("data-mhalf");
+      const pane = document.getElementById("matrixPane");
+      if (pane) pane.setAttribute("data-mhalf", target);
+      document.querySelectorAll(".mhalf-btn[data-mhalf]").forEach((b) => b.classList.toggle("is-active", b === btn));
+    });
+  });
 
   document.getElementById("chkExcludeN").addEventListener("change", (e) => {
     state.excludeN = e.target.checked;
@@ -1232,6 +1336,8 @@ function bindEvents() {
 
   document.getElementById("btnClearSelection").addEventListener("click", () => {
     state.selectedKana = null;
+    state.wordFocusOpen = false;
+    syncFocusModeUI();
     renderMatrices();
     renderUnusedWordList();
   });

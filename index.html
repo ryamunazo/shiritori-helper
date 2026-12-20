@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#F9F9F7">
+  <meta name="theme-color" content="#F6F7F9">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <title>初出しりとり索引台帳</title>
@@ -11,48 +11,43 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=20261220">
 </head>
 <body>
   <div class="page-shell">
-    <!-- ヘッダー：台帳タイトル・集計数値・主要操作 -->
+    <!-- スリム1行ヘッダー：場所を取らずどの幅でも1〜2行以内にスッキリ収まる -->
     <header class="site-header">
-      <div class="header-identity">
-        <h1 class="site-title">初出しりとり索引台帳</h1>
+      <div class="header-left">
+        <nav class="primary-tabs" aria-label="表示切替">
+          <button type="button" class="tab-btn is-active" data-view="index" id="tabViewIndex">五十音索引</button>
+          <button type="button" class="tab-btn" data-view="used" id="tabViewUsed">使用済 <span class="tabular" id="metricUsed">0</span></button>
+        </nav>
+
         <div class="header-metrics tabular" id="headerMetrics">
           <span>保有 <strong id="metricUnused">0</strong></span>
           <span class="sep">/</span>
           <span>ん終 <strong id="metricUnusedN">0</strong></span>
-          <span class="sep">/</span>
-          <span>使用済 <strong id="metricUsed">0</strong></span>
           <span class="sep" id="syncTimeSep" hidden>/</span>
-          <span id="metricSyncTime" hidden>同期 <time id="lastSyncLabel">--</time></span>
+          <span id="metricSyncTime" hidden><time id="lastSyncLabel">--</time></span>
         </div>
       </div>
 
-      <div class="header-controls">
-        <nav class="primary-tabs" aria-label="表示切替">
-          <button type="button" class="tab-btn is-active" data-view="index" id="tabViewIndex">五十音索引</button>
-          <button type="button" class="tab-btn" data-view="used" id="tabViewUsed">使用済一覧</button>
-        </nav>
-
-        <div class="action-group">
-          <button type="button" class="btn" id="btnSyncDiscord" title="Discordの#初出用から新着単語を取得">Discord同期</button>
-          <button type="button" class="btn" id="btnOpenAdd">単語を追加</button>
-          <button type="button" class="btn" id="btnOpenSettings">接続設定</button>
-        </div>
+      <div class="action-group">
+        <button type="button" class="btn" id="btnOpenAdd" title="新しい単語を手動追加">＋ 追加</button>
+        <button type="button" class="btn" id="btnSyncDiscord" title="スプレッドシート最新読込 / Discord同期">同期</button>
+        <button type="button" class="btn" id="btnOpenSettings" title="スプレッドシート接続設定">設定</button>
       </div>
     </header>
 
     <!-- 直前操作フィードバック＆バック（取り消し）バー -->
     <div class="undo-bar" id="undoBar" hidden>
       <div class="undo-info">
-        <span class="undo-status" id="undoStatusText">コピー・使用記録済</span>
+        <span class="undo-status" id="undoStatusText">コピー済</span>
         <code class="undo-word tabular" id="undoWordPreview"></code>
       </div>
       <div class="undo-actions">
         <button type="button" class="btn btn-accent" id="btnUndoAction">直前の使用を取り消す</button>
-        <button type="button" class="btn-text" id="btnDismissUndo" aria-label="閉じる">閉じる</button>
+        <button type="button" class="btn-text" id="btnDismissUndo" aria-label="閉じる">✕</button>
       </div>
     </div>
 
@@ -62,64 +57,79 @@
       <button type="button" class="btn-text" id="btnCloseNotice">閉じる</button>
     </div>
 
-    <!-- メインビュー1：五十音索引 ＋ 単語送信リスト（非対称2カラム） -->
+    <!-- メインビュー1：五十音索引 ＋ 単語送信リスト（780px以上は左右2列並走、細窓・スマホはスマート切替） -->
     <main class="workspace-grid" id="viewIndex">
-      <!-- 左盤面：五十音マトリクス -->
-      <section class="matrix-pane" aria-label="五十音保有数一覧">
+      <!-- 左（細窓では上）盤面：五十音マトリクス -->
+      <section class="matrix-pane" id="matrixPane" aria-label="五十音保有数一覧">
         <div class="pane-toolbar">
           <div class="segmented-control" role="tablist" aria-label="集計軸">
             <button type="button" class="seg-btn is-active" data-axis="head1">頭文字</button>
-            <button type="button" class="seg-btn" data-axis="tail1">終わりの文字</button>
-            <button type="button" class="seg-btn" data-axis="pre_n_char">ん直前の文字</button>
+            <button type="button" class="seg-btn" data-axis="tail1">終わり</button>
+            <button type="button" class="seg-btn" data-axis="pre_n_char">ん直前</button>
           </div>
 
           <div class="toolbar-right-meta">
             <label class="inline-check" id="wrapExcludeN" title="頭文字で探す際、「ん」で終わる単語を集計・一覧から除外します">
               <input type="checkbox" id="chkExcludeN">
-              <span>「ん」終わりを除く</span>
+              <span>ん終除外</span>
             </label>
-            <button type="button" class="sum-cell-btn" id="btnTotalCell" title="クリックで選択解除（全件表示）">
+            <button type="button" class="sum-cell-btn" id="btnTotalCell" title="クリックで全件表示">
               <span class="sc-num tabular" id="matrixTotalCount">0</span>
               <span class="sc-lbl">計</span>
             </button>
           </div>
         </div>
 
+        <!-- 細幅（580px以下・スマホやDiscord横の細窓）専用：セルが潰れない5列×2タブ切替 -->
+        <div class="mobile-half-tabs" id="mobileHalfTabs">
+          <button type="button" class="mhalf-btn is-active" data-mhalf="right">あ〜な・濁音</button>
+          <button type="button" class="mhalf-btn" data-mhalf="left">は〜わ・半濁・ん終</button>
+        </div>
+
         <div class="gojuon-stage" id="matricesContainer">
-          <!-- JSで参照画像準拠の右→左 五十音表（PC:10列一体 / スマホ:上段あ〜な・下段は〜わ 2段分割）＋小書き・長音を描画 -->
+          <!-- JSで五十音表＋6列×2段の整然とした小書き・長音ブロックを描画 -->
         </div>
       </section>
 
-      <!-- 右盤面：選択文字の単語リスト（ワンタップコピー） -->
+      <!-- 右（細窓では下）盤面：選択文字の単語リスト（ワンタップコピー） -->
       <section class="words-pane" id="wordsPane" aria-label="該当単語一覧">
+        <!-- 細窓・スマホで文字を選択して表が自動折りたたみされた時に出る「表に戻る」大型バー -->
+        <button type="button" class="reopen-matrix-bar" id="btnReopenMatrix" hidden>
+          <span>◀ 五十音表を開く（別の文字を選ぶ）</span>
+        </button>
+
         <div class="words-pane-header">
           <div class="selected-heading-row">
-            <h2 class="pane-heading" id="selectedKanaTitle">すべての保有単語</h2>
-            <span class="count-meta tabular" id="selectedKanaCount">0 件</span>
+            <div class="heading-left-wrap">
+              <h2 class="pane-heading" id="selectedKanaTitle">すべての保有単語</h2>
+              <span class="count-meta tabular" id="selectedKanaCount">0 件</span>
+            </div>
+            <div class="heading-right-wrap">
+              <button type="button" class="btn-mini" id="btnClearSelection" hidden>全件に戻す</button>
+              <label class="inline-check pin-table-toggle" id="wrapPinMatrix" title="ONにすると細窓でも五十音表を閉じずに上下同時表示します">
+                <input type="checkbox" id="chkPinMatrix">
+                <span>表を常時表示</span>
+              </label>
+            </div>
           </div>
 
-          <div class="filter-bar">
+          <div class="filter-copy-row">
             <input
               type="search"
               id="inputQuickSearch"
-              class="text-input"
-              placeholder="読み・単語・頭2文字・補足で絞り込み"
+              class="text-input compact-search"
+              placeholder="読み・単語・補足で検索"
               autocomplete="off"
             >
-            <button type="button" class="btn" id="btnClearSelection" hidden>選択解除</button>
-          </div>
-
-          <div class="copy-options-row">
-            <span class="meta-note">単語行をクリックすると即座にコピーし、使用時刻を記録します</span>
             <label class="inline-check" title="OFFにすると -# から始まる補足行を除いた本体のみコピーします">
               <input type="checkbox" id="chkCopyFull" checked>
-              <span>補足(-#)も含め全文コピー</span>
+              <span>補足(-#)含む</span>
             </label>
           </div>
         </div>
 
         <div class="word-list" id="unusedWordList" role="list">
-          <!-- JSで単語カードを描画 -->
+          <!-- JSで高密度2行カードを描画 -->
         </div>
       </section>
     </main>
@@ -129,7 +139,7 @@
       <div class="ledger-toolbar">
         <div>
           <h2 class="pane-heading">使用済単語台帳</h2>
-          <p class="meta-note">元メッセージ掲載時刻と実際の使用時刻の記録一覧。誤操作時は「未使用に戻す」で復元できます。</p>
+          <p class="meta-note">掲載時刻と使用時刻の記録一覧。「未使用に戻す」でいつでも復元できます。</p>
         </div>
         <div class="ledger-controls">
           <input
@@ -165,7 +175,7 @@
 
     <footer class="site-footer">
       <span class="meta-note" id="connectionModeLabel">動作モード: 確認中</span>
-      <span class="meta-note tabular" id="syncQueueStatus">未送信キュー: 0</span>
+      <span class="meta-note tabular" id="syncQueueStatus">同期状態: 待機中</span>
     </footer>
   </div>
 
@@ -203,7 +213,7 @@
         <div class="form-field" id="wrapPostToDiscord">
           <label class="inline-check">
             <input type="checkbox" id="chkPostToDiscord" checked>
-            <span>Discordの #初出用（ん終わりは #ん終わり初出）にも同時投稿する</span>
+            <span>Discordの #初出用（Webhook設定時）にも同時投稿する</span>
           </label>
         </div>
 
@@ -227,7 +237,7 @@
       </div>
       <form id="settingsForm" class="modal-body">
         <p class="meta-note">
-          Googleスプレッドシートに設置した Google Apps Script (GAS) の「ウェブアプリURL」と、`config` シートで設定した「合言葉（API_PASSCODE）」を入力します。設定はこの端末のブラウザにのみ保存されます。
+          Google Apps Script (GAS) の「ウェブアプリURL」と、`config` シートの「合言葉（API_PASSCODE）」を設定します。
         </p>
 
         <div class="form-field">
@@ -241,13 +251,10 @@
         </div>
 
         <div class="import-box">
-          <div class="import-box-title">初期データの一括登録（初回のみ）</div>
-          <p class="meta-note">
-            PC内の <code>shiritori_helper/data/initial_words.json</code>（既存の未使⽤94件＋使用済347件）を選択してスプレッドシートへ一括登録できます。
-          </p>
+          <div class="import-box-title">JSON一括インポート（任意）</div>
           <div class="import-controls">
             <input type="file" id="inputImportFile" accept=".json,application/json">
-            <button type="button" class="btn" id="btnRunImport">スプレッドシートへ一括登録</button>
+            <button type="button" class="btn" id="btnRunImport">一括登録</button>
           </div>
           <div class="meta-note tabular" id="importStatusMsg"></div>
         </div>
@@ -263,6 +270,6 @@
     </div>
   </div>
 
-  <script src="./app.js"></script>
+  <script src="./app.js?v=20261220"></script>
 </body>
 </html>
