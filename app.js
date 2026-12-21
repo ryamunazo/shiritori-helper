@@ -12,6 +12,7 @@ const STORAGE_KEYS = {
   LAST_SYNC: "shiritori_last_sync_v1",
   COPY_FULL: "shiritori_copy_full_v1",
   EXCLUDE_N: "shiritori_exclude_n_v1",
+  SHOW_PCOLON: "shiritori_show_pcolon_v1",
 };
 
 // 参照画像準拠の五十音カラム構成（右→左：PCでは [LEFT_HALF (わ〜は)] + [RIGHT_HALF (な〜あ)] の10列一体、スマホでは上下2段に自動分割）
@@ -159,7 +160,9 @@ const state = {
   excludeN: localStorage.getItem(STORAGE_KEYS.EXCLUDE_N) === "1",
   copyFull: localStorage.getItem(STORAGE_KEYS.COPY_FULL) !== "0",
   pinMatrix: localStorage.getItem("shiritori_pin_matrix_v1") === "1",
+  showPcolonBtn: localStorage.getItem(STORAGE_KEYS.SHOW_PCOLON) === "1",
   wordFocusOpen: false,
+  bulkDrafts: [], // 一括登録プレビュー行配列
   quickSearch: "",
   usedSearch: "",
   usedSort: "used_desc",
@@ -558,6 +561,7 @@ async function initApp() {
   document.getElementById("chkExcludeN").checked = state.excludeN;
   const pinChk = document.getElementById("chkPinMatrix");
   if (pinChk) pinChk.checked = state.pinMatrix;
+  applyPcolonVisibilityUI();
   bindEvents();
 
   // 1. まず localStorage キャッシュがあれば 0ms で即時描画
@@ -927,15 +931,16 @@ function renderUnusedWordList() {
 
     const nTagClass = w.ends_with_n ? "phonetic-tag is-n-end" : "phonetic-tag";
 
-    const copyBtn = document.createElement("button");
-    copyBtn.type = "button";
+    const copyBtn = document.createElement("div");
+    copyBtn.setAttribute("role", "button");
+    copyBtn.tabIndex = 0;
     copyBtn.className = "word-copy-trigger";
     copyBtn.title = "クリックしてクリップボードへコピー＆使用記録";
     copyBtn.innerHTML = `
       <div class="word-row-main">
         <div class="word-title-group">
           <span class="kana-key-chip" style="--chip-color:${wordKeyColor};">${escapeHtml(w.head1 || "?")}</span>
-          <span class="word-surface">${escapeHtml(w.main_text || w.raw_text)}</span>
+          <span class="word-surface">${formatWordSurfaceHtml(w.main_text || w.raw_text)}</span>
         </div>
         <div class="word-tail-group tabular">
           ${verifyTagHtml}
@@ -947,7 +952,17 @@ function renderUnusedWordList() {
         ${w.note ? `<span class="word-note-inline">${escapeHtml(w.note)}</span>` : ""}
       </div>
     `;
-    copyBtn.addEventListener("click", () => handleUseWord(w.id));
+    copyBtn.addEventListener("click", (e) => {
+      if (e.target.closest(".word-ext-link")) return;
+      handleUseWord(w.id);
+    });
+    copyBtn.addEventListener("keydown", (e) => {
+      if (e.target.closest(".word-ext-link")) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handleUseWord(w.id);
+      }
+    });
 
     const side = document.createElement("div");
     side.className = "word-side-actions";
@@ -1009,7 +1024,7 @@ function renderUsedLedger() {
 
     tr.innerHTML = `
       <td>
-        <div class="word-surface">${escapeHtml(w.main_text || w.raw_text)}</div>
+        <div class="word-surface">${formatWordSurfaceHtml(w.main_text || w.raw_text)}</div>
         ${w.note ? `<div class="word-note-line">${escapeHtml(w.note)}</div>` : ""}
       </td>
       <td>
@@ -1221,10 +1236,14 @@ function updateModalReadingPreview() {
 
 function openAddWordModal() {
   document.getElementById("wordModalTitle").textContent = "単語を追加";
+  document.getElementById("addModeTabs").hidden = false;
+  switchAddModalMode("single");
   document.getElementById("editWordId").value = "";
   document.getElementById("editRawText").value = "";
   document.getElementById("editReading").value = "";
   document.getElementById("editNote").value = "";
+  const urlInp = document.getElementById("inputSingleLinkUrl");
+  if (urlInp) urlInp.value = "";
   document.getElementById("wrapPostToDiscord").hidden = !state.gasUrl;
   document.getElementById("btnDeleteWord").hidden = true;
   updateModalReadingPreview();
@@ -1234,15 +1253,339 @@ function openAddWordModal() {
 
 function openEditWordModal(word) {
   document.getElementById("wordModalTitle").textContent = "単語と読みの編集";
+  document.getElementById("addModeTabs").hidden = true;
+  switchAddModalMode("single");
   document.getElementById("editWordId").value = word.id;
   document.getElementById("editRawText").value = word.raw_text;
   document.getElementById("editReading").value = word.reading;
   document.getElementById("editNote").value = word.note || "";
+  const urlInp = document.getElementById("inputSingleLinkUrl");
+  if (urlInp) urlInp.value = "";
   document.getElementById("wrapPostToDiscord").hidden = true;
   document.getElementById("btnDeleteWord").hidden = false;
   updateModalReadingPreview();
   openModal("wordModal");
   document.getElementById("editReading").focus();
+}
+
+function switchAddModalMode(mode) {
+  const isBulk = mode === "bulk";
+  document.getElementById("wordForm").hidden = isBulk;
+  document.getElementById("bulkAddPanel").hidden = !isBulk;
+  document.getElementById("wordModalDialog").classList.toggle("is-bulk-wide", isBulk);
+  document.querySelectorAll("[data-add-mode]").forEach((b) => {
+    b.classList.toggle("is-active", b.getAttribute("data-add-mode") === mode);
+  });
+}
+
+// ============================================================================
+// pcolon.jp 初出確認補助・埋め込みリンク整形・複数単語一括登録（テキスト / .txt）
+// ============================================================================
+
+function applyPcolonVisibilityUI() {
+  document.body.classList.toggle("show-pcolon-ui", state.showPcolonBtn);
+  const hint = document.getElementById("bulkPreviewHint");
+  if (hint) {
+    hint.textContent = state.showPcolonBtn
+      ? "「初出確認 ↗」で検索語をコピーして pcolon.jp を開けます。登録する行にチェックを入れ、必要に応じて読みや補足を調整してください。"
+      : "登録する行にチェックを入れ、必要に応じて読みや補足を個別に調整してください。";
+  }
+}
+
+function wrapLineWithMarkdownLink(lineText, url, useDoubleBracket) {
+  let label = String(lineText || "").trim();
+  // 既に [タイトル](旧URL) 形式ならタイトル部分だけ取り出して差し替え
+  const existingMd = label.match(/^(?:『)?\[([^\]]+)\]\(https?:\/\/[^\s)]+\)(?:』)?$/);
+  if (existingMd) {
+    label = existingMd[1].trim();
+  }
+  if (useDoubleBracket) {
+    label = label.replace(/^『+|』+$/g, "").trim();
+    return `『[${label}](${url})』`;
+  }
+  return `[${label}](${url})`;
+}
+
+function formatWordSurfaceHtml(text) {
+  const src = String(text || "");
+  const mdLinkRe = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
+  let result = "";
+  let lastIdx = 0;
+  let m;
+  while ((m = mdLinkRe.exec(src)) !== null) {
+    result += escapeHtml(src.slice(lastIdx, m.index));
+    const label = m[1];
+    const url = m[2];
+    const isVideo = /(?:youtube\.com|youtu\.be|nicovideo\.jp|nico\.ms|bilibili\.com|vimeo\.com)/i.test(url);
+    const badge = isVideo ? "▶" : "🔗";
+    result +=
+      `${escapeHtml(label)}` +
+      `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" ` +
+      `class="word-ext-link" title="リンクを開く (${escapeHtml(url)})">${badge} ↗</a>`;
+    lastIdx = mdLinkRe.lastIndex;
+  }
+  result += escapeHtml(src.slice(lastIdx));
+  return result;
+}
+
+function extractPcolonSearchTerm(rawText) {
+  const { main_text } = splitMainAndNotes(rawText);
+  let term = main_text
+    .replace(/\[([^\]]+)\]\(https?:\/\/[^\s)]+\)/g, "$1")
+    .replace(/https?:\/\/\S+/g, "")
+    .replace(/[（(][-ー]?[ぁ-んァ-ヶー\s　]+[)）]\s*$/g, "")
+    .replace(/^[『「【]+|[』」】]+$/g, "")
+    .trim();
+  return term || main_text || rawText;
+}
+
+async function openPcolonSearchWithCopy(rawText) {
+  const term = extractPcolonSearchTerm(rawText);
+  await copyTextToClipboard(term);
+  window.open("https://pcolon.jp/satellite/search", "pcolon_search_tab");
+  showNotice(`「${term}」をコピーして pcolon.jp 検索タブを開きました（Ctrl+V で検索できます）。`);
+}
+
+async function handleAnalyzeBulkInput() {
+  const rawInput = document.getElementById("bulkTextInput").value;
+  const commonNote = document.getElementById("bulkCommonNote").value.trim();
+  const statusEl = document.getElementById("bulkStatusMsg");
+  const btn = document.getElementById("btnAnalyzeBulk");
+
+  const lines = rawInput.replace(/\r\n/g, "\n").split("\n");
+  const parsedQueue = [];
+  let activeGroupNote = commonNote;
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) continue;
+
+    // `# 補足` 行でそれ以降のグループ補足を切り替え（`#` 単体なら空欄リセット）
+    if (trimmed.startsWith("#")) {
+      activeGroupNote = trimmed.slice(1).trim();
+      continue;
+    }
+
+    let wordPart = trimmed;
+    let explicitReading = "";
+
+    // `単語 / よみ` または タブ区切り `単語\tよみ` に対応
+    if (trimmed.includes("\t")) {
+      const parts = trimmed.split("\t");
+      wordPart = parts[0].trim();
+      explicitReading = (parts[1] || "").trim();
+    } else if (/\s+\/\s+/.test(trimmed)) {
+      const parts = trimmed.split(/\s+\/\s+/);
+      wordPart = parts[0].trim();
+      explicitReading = (parts[1] || "").trim();
+    }
+
+    if (!wordPart) continue;
+
+    // 「単語 https://...」形式の行を自動で『[単語](URL)』に整形（ON時）
+    const autoWrapBulkLinks = document.getElementById("chkBulkLinkBracket")?.checked !== false;
+    if (autoWrapBulkLinks && !/\[[^\]]+\]\(https?:\/\//.test(wordPart)) {
+      const mUrl = wordPart.match(/^(.+?)\s+(https?:\/\/\S+)$/);
+      if (mUrl) {
+        wordPart = wrapLineWithMarkdownLink(mUrl[1].trim(), mUrl[2].trim(), true);
+      }
+    }
+
+    parsedQueue.push({
+      main_text: wordPart,
+      explicitReading,
+      note: activeGroupNote,
+    });
+  }
+
+  if (parsedQueue.length === 0) {
+    statusEl.textContent = "登録する単語を1行以上入力してください。";
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "読み解析中...";
+  statusEl.textContent = `${parsedQueue.length} 件の読みを解析しています...`;
+
+  const existingMainSet = new Set(
+    state.words.map((w) => (w.main_text || w.raw_text || "").trim().toLowerCase())
+  );
+
+  try {
+    const drafts = [];
+    for (let i = 0; i < parsedQueue.length; i++) {
+      const q = parsedQueue[i];
+      let metrics;
+      let verified = true;
+      if (q.explicitReading) {
+        metrics = computeReadingMetrics(q.explicitReading);
+      } else {
+        const res = await analyzeRawTextReadingAsync(q.main_text, true);
+        metrics = computeReadingMetrics(res.reading);
+        verified = res.reading_verified;
+      }
+      const isDuplicate = existingMainSet.has(q.main_text.toLowerCase());
+      drafts.push({
+        uid: i,
+        selected: !isDuplicate,
+        isDuplicate,
+        checkedPcolon: false,
+        main_text: q.main_text,
+        note: q.note,
+        reading: metrics.reading,
+        head1: metrics.head1,
+        tail1: metrics.tail1,
+        ends_with_n: metrics.ends_with_n,
+        pre_n_char: metrics.pre_n_char,
+        reading_verified: verified,
+      });
+    }
+
+    state.bulkDrafts = drafts;
+    document.getElementById("bulkPreviewSection").hidden = false;
+    renderBulkPreviewTable();
+    statusEl.textContent = `${drafts.length} 件を解析しました。必要に応じて初出確認・補足の個別調整を行ってください。`;
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "読みを解析して確認";
+  }
+}
+
+function updateBulkSelectionSummary() {
+  const selectedCount = state.bulkDrafts.filter((d) => d.selected).length;
+  document.getElementById("bulkSelectedCountLabel").textContent = `${selectedCount} / ${state.bulkDrafts.length} 件選択中`;
+  const commitBtn = document.getElementById("btnCommitBulk");
+  commitBtn.disabled = selectedCount === 0;
+  commitBtn.textContent = selectedCount > 0 ? `選択した ${selectedCount} 件を一括登録` : "選択した単語を一括登録";
+}
+
+function renderBulkPreviewTable() {
+  const tbody = document.getElementById("bulkPreviewBody");
+  const frag = document.createDocumentFragment();
+
+  state.bulkDrafts.forEach((draft) => {
+    const tr = document.createElement("tr");
+    if (!draft.selected) tr.className = "is-unchecked";
+
+    const endLabel = draft.ends_with_n
+      ? `${draft.head1 || "-"}→ん(${draft.pre_n_char || "-"})`
+      : `${draft.head1 || "-"}→${draft.tail1 || "-"}`;
+
+    tr.innerHTML = `
+      <td><input type="checkbox" class="bulk-row-chk" ${draft.selected ? "checked" : ""}></td>
+      <td>
+        <strong>${formatWordSurfaceHtml(draft.main_text)}</strong>
+        ${draft.isDuplicate ? `<span class="phonetic-tag needs-check">重複候補</span>` : ""}
+      </td>
+      <td><input type="text" class="bulk-cell-input bulk-inp-reading" value="${escapeHtml(draft.reading)}" placeholder="ひらがな"></td>
+      <td><input type="text" class="bulk-cell-input bulk-inp-note" value="${escapeHtml(draft.note)}" placeholder="補足なし"></td>
+      <td class="tabular bulk-cell-metrics">${escapeHtml(endLabel)}</td>
+      <td class="pcolon-col">
+        <button type="button" class="btn-pcolon ${draft.checkedPcolon ? "is-checked" : ""}">
+          ${draft.checkedPcolon ? "確認済 ✓" : "初出確認 ↗"}
+        </button>
+      </td>
+    `;
+
+    tr.querySelector(".bulk-row-chk").addEventListener("change", (e) => {
+      draft.selected = e.target.checked;
+      tr.classList.toggle("is-unchecked", !draft.selected);
+      updateBulkSelectionSummary();
+    });
+
+    tr.querySelector(".bulk-inp-reading").addEventListener("input", (e) => {
+      const m = computeReadingMetrics(e.target.value);
+      draft.reading = m.reading;
+      draft.head1 = m.head1;
+      draft.tail1 = m.tail1;
+      draft.ends_with_n = m.ends_with_n;
+      draft.pre_n_char = m.pre_n_char;
+      draft.reading_verified = true;
+      tr.querySelector(".bulk-cell-metrics").textContent = m.ends_with_n
+        ? `${m.head1 || "-"}→ん(${m.pre_n_char || "-"})`
+        : `${m.head1 || "-"}→${m.tail1 || "-"}`;
+    });
+
+    tr.querySelector(".bulk-inp-note").addEventListener("input", (e) => {
+      draft.note = e.target.value.trim();
+    });
+
+    const pBtn = tr.querySelector(".btn-pcolon");
+    pBtn.addEventListener("click", async () => {
+      draft.checkedPcolon = true;
+      pBtn.classList.add("is-checked");
+      pBtn.textContent = "確認済 ✓";
+      await openPcolonSearchWithCopy(draft.main_text);
+    });
+
+    frag.appendChild(tr);
+  });
+
+  tbody.innerHTML = "";
+  tbody.appendChild(frag);
+  updateBulkSelectionSummary();
+}
+
+async function handleCommitBulkWords() {
+  const chosen = state.bulkDrafts.filter((d) => d.selected && d.main_text);
+  if (chosen.length === 0) return;
+
+  const appendNoteToRaw = document.getElementById("chkBulkAppendNoteToRaw").checked;
+  const nowStr = formatNowJst();
+  const baseTs = Date.now();
+  const newRecords = chosen.map((d, i) => {
+    const rawText = appendNoteToRaw && d.note ? `${d.main_text}\n-# ${d.note}` : d.main_text;
+    const m = computeReadingMetrics(d.reading);
+    return normalizeWordRecord({
+      id: `manual_${baseTs}_${i}`,
+      status: "unused",
+      raw_text: rawText,
+      main_text: d.main_text,
+      note: d.note,
+      ...m,
+      posted_at: nowStr,
+      used_at: "",
+      origin_channel_id: "",
+      origin_message_id: "",
+      forwarded_message_id: "",
+      reading_verified: d.reading_verified,
+    });
+  });
+
+  const btn = document.getElementById("btnCommitBulk");
+  const statusEl = document.getElementById("bulkStatusMsg");
+  btn.disabled = true;
+  btn.textContent = "登録中...";
+
+  try {
+    if (state.gasUrl) {
+      const res = await callGasApi("importBulk", { words: newRecords });
+      if (res.words) {
+        state.words = res.words.map(normalizeWordRecord);
+      } else {
+        state.words.push(...newRecords);
+      }
+      showNotice(`${newRecords.length} 件の単語をスプレッドシートへ一括登録しました。`);
+    } else {
+      state.words.push(...newRecords);
+      showNotice(`${newRecords.length} 件の単語を一括登録しました（ローカル保存）。`);
+    }
+
+    saveWordsCache();
+    renderAll();
+
+    // 入力欄をクリアしてモーダルを閉じる
+    state.bulkDrafts = [];
+    document.getElementById("bulkTextInput").value = "";
+    document.getElementById("bulkPreviewSection").hidden = true;
+    statusEl.textContent = "";
+    closeModal("wordModal");
+  } catch (err) {
+    statusEl.textContent = `一括登録エラー: ${err.message}`;
+  } finally {
+    btn.disabled = false;
+    updateBulkSelectionSummary();
+  }
 }
 
 function escapeHtml(str) {
@@ -1367,9 +1710,20 @@ function bindEvents() {
   document.getElementById("btnOpenSettings").addEventListener("click", () => {
     document.getElementById("inputGasUrl").value = state.gasUrl;
     document.getElementById("inputPasscode").value = state.passcode;
+    const pcolonChk = document.getElementById("chkShowPcolonBtn");
+    if (pcolonChk) pcolonChk.checked = state.showPcolonBtn;
     document.getElementById("importStatusMsg").textContent = "";
     openModal("settingsModal");
   });
+
+  const pcolonChkEl = document.getElementById("chkShowPcolonBtn");
+  if (pcolonChkEl) {
+    pcolonChkEl.addEventListener("change", (e) => {
+      state.showPcolonBtn = e.target.checked;
+      localStorage.setItem(STORAGE_KEYS.SHOW_PCOLON, state.showPcolonBtn ? "1" : "0");
+      applyPcolonVisibilityUI();
+    });
+  }
 
   // モーダル閉じる
   document.querySelectorAll("[data-close-modal]").forEach((btn) => {
@@ -1380,6 +1734,70 @@ function bindEvents() {
       if (e.target === backdrop) backdrop.hidden = true;
     });
   });
+
+  // 追加モーダル：単体 / 一括タブ切替 & pcolon初出確認 & .txt読込
+  document.querySelectorAll("[data-add-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      switchAddModalMode(btn.getAttribute("data-add-mode"));
+    });
+  });
+
+  document.getElementById("btnCheckSinglePcolon").addEventListener("click", async () => {
+    const raw = document.getElementById("editRawText").value.trim();
+    if (!raw) return;
+    await openPcolonSearchWithCopy(raw);
+  });
+
+  const btnApplySingleLink = document.getElementById("btnApplySingleLink");
+  if (btnApplySingleLink) {
+    btnApplySingleLink.addEventListener("click", async () => {
+      const urlInput = document.getElementById("inputSingleLinkUrl");
+      const rawTa = document.getElementById("editRawText");
+      const url = urlInput.value.trim();
+      if (!/^https?:\/\/\S+$/i.test(url)) {
+        showNotice("http:// または https:// から始まるURLを入力してください。");
+        urlInput.focus();
+        return;
+      }
+      const lines = rawTa.value.replace(/\r\n/g, "\n").split("\n");
+      const firstIdx = lines.findIndex((l) => l.trim().length > 0);
+      if (firstIdx === -1) {
+        showNotice("先に1行目へ曲名や単語名を入力してください。");
+        rawTa.focus();
+        return;
+      }
+      const useDoubleBracket = document.getElementById("chkWrapDoubleBracket")?.checked !== false;
+      lines[firstIdx] = wrapLineWithMarkdownLink(lines[firstIdx], url, useDoubleBracket);
+      rawTa.value = lines.join("\n");
+      urlInput.value = "";
+
+      if (!document.getElementById("editReading").value.trim()) {
+        const analyzed = await analyzeRawTextReadingAsync(rawTa.value, true);
+        document.getElementById("editReading").value = analyzed.reading;
+        updateModalReadingPreview();
+      }
+    });
+  }
+
+  document.getElementById("inputBulkTxtFile").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    const ta = document.getElementById("bulkTextInput");
+    ta.value = ta.value.trim() ? `${ta.value.trim()}\n${text}` : text;
+    e.target.value = "";
+    document.getElementById("bulkStatusMsg").textContent = `ファイル「${file.name}」を読み込みました。`;
+  });
+
+  document.getElementById("btnAnalyzeBulk").addEventListener("click", handleAnalyzeBulkInput);
+
+  document.getElementById("chkBulkToggleAll").addEventListener("change", (e) => {
+    const checked = e.target.checked;
+    state.bulkDrafts.forEach((d) => { d.selected = checked; });
+    renderBulkPreviewTable();
+  });
+
+  document.getElementById("btnCommitBulk").addEventListener("click", handleCommitBulkWords);
 
   // 単語追加・編集フォーム
   let autoParseTimer = null;
@@ -1501,6 +1919,12 @@ function bindEvents() {
     e.preventDefault();
     state.gasUrl = document.getElementById("inputGasUrl").value.trim();
     state.passcode = document.getElementById("inputPasscode").value.trim();
+    const pcolonChk = document.getElementById("chkShowPcolonBtn");
+    if (pcolonChk) {
+      state.showPcolonBtn = pcolonChk.checked;
+      localStorage.setItem(STORAGE_KEYS.SHOW_PCOLON, state.showPcolonBtn ? "1" : "0");
+      applyPcolonVisibilityUI();
+    }
     localStorage.setItem(STORAGE_KEYS.GAS_URL, state.gasUrl);
     localStorage.setItem(STORAGE_KEYS.PASSCODE, state.passcode);
     updateConnectionFooter();

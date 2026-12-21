@@ -924,6 +924,177 @@ code {
   border-radius: var(--radius-base);
 }
 
+.modal-dialog.is-bulk-wide {
+  max-width: 860px;
+}
+
+.modal-header-left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.file-pick-btn {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+
+.bulk-textarea {
+  font-family: inherit;
+  line-height: 1.5;
+}
+
+.bulk-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.bulk-note-input-wrap {
+  flex: 1 1 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bulk-note-input-wrap label {
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+
+.bulk-preview-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bulk-preview-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bulk-preview-table-wrap {
+  max-height: 290px;
+  overflow: auto;
+  border: 1.5px solid var(--border-strong);
+}
+
+.bulk-preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-meta);
+}
+
+.bulk-preview-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--bg-subtle);
+  border-bottom: 1.5px solid var(--border-strong);
+  padding: 6px 6px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.bulk-preview-table td {
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border-line);
+  vertical-align: middle;
+}
+
+.bulk-preview-table tr.is-unchecked td {
+  opacity: 0.45;
+  background-color: var(--bg-subtle);
+}
+
+.bulk-cell-input {
+  width: 100%;
+  border: 1px solid var(--border-line);
+  border-radius: 2px;
+  padding: 3px 6px;
+  font-size: var(--text-meta);
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+}
+
+.bulk-cell-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+}
+
+.btn-pcolon {
+  appearance: none;
+  border: 1px solid var(--border-line);
+  border-radius: 2px;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-size: var(--text-meta);
+  padding: 3px 7px;
+  cursor: pointer;
+}
+
+.btn-pcolon:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.btn-pcolon.is-checked {
+  border-color: var(--k-sa);
+  color: var(--ink-secondary);
+  background-color: var(--bg-subtle);
+}
+
+/* 設定で「初出確認ボタン」がOFFのときは関連UIを完全に非表示 */
+body:not(.show-pcolon-ui) .pcolon-ui,
+body:not(.show-pcolon-ui) .pcolon-col {
+  display: none !important;
+}
+
+/* 単体追加画面の任意リンク整形バー */
+.link-wrap-helper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.compact-url-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-meta);
+  padding: 4px 8px;
+}
+
+/* 単語一覧・使用済台帳でのMarkdownリンク [タイトル](URL) きれい表示チップ */
+.word-ext-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 4px;
+  padding: 0 5px;
+  border: 1px solid var(--border-line);
+  border-radius: 2px;
+  background-color: var(--bg-subtle);
+  color: var(--accent-primary);
+  font-size: var(--text-meta);
+  font-weight: 500;
+  text-decoration: none;
+  vertical-align: middle;
+  line-height: 1.4;
+}
+
+.word-ext-link:hover {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-primary);
+  color: #FFFFFF;
+}
+
 .modal-header {
   display: flex;
   align-items: center;

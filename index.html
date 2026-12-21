@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261220">
+  <link rel="stylesheet" href="./style.css?v=20261221_2">
 </head>
 <body>
   <div class="page-shell">
@@ -179,19 +179,38 @@
     </footer>
   </div>
 
-  <!-- モーダル1：単語の手動登録 / 読み・補足の編集 -->
+  <!-- モーダル1：単語の手動登録（単体 / 一括）＆ 読み・補足の編集 -->
   <div class="modal-backdrop" id="wordModal" hidden>
-    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="wordModalTitle">
+    <div class="modal-dialog modal-dialog-wide" id="wordModalDialog" role="dialog" aria-modal="true" aria-labelledby="wordModalTitle">
       <div class="modal-header">
-        <h2 class="pane-heading" id="wordModalTitle">単語の編集</h2>
+        <div class="modal-header-left">
+          <h2 class="pane-heading" id="wordModalTitle">単語を追加</h2>
+          <div class="segmented-control modal-mode-tabs" id="addModeTabs">
+            <button type="button" class="seg-btn is-active" data-add-mode="single">1件ずつ</button>
+            <button type="button" class="seg-btn" data-add-mode="bulk">一括登録 (.txt / 複数行)</button>
+          </div>
+        </div>
         <button type="button" class="btn-text" data-close-modal="wordModal">閉じる</button>
       </div>
+
+      <!-- 単体追加 / 編集フォーム -->
       <form id="wordForm" class="modal-body">
         <input type="hidden" id="editWordId">
 
         <div class="form-field">
-          <label for="editRawText">送信テキスト全文（コピー対象）</label>
+          <div class="label-row">
+            <label for="editRawText">送信テキスト全文（コピー対象）</label>
+            <button type="button" class="btn-mini pcolon-ui" id="btnCheckSinglePcolon" title="検索語をコピーして pcolon.jp/satellite/search を開く">初出確認 ↗</button>
+          </div>
           <textarea id="editRawText" class="textarea-input" rows="3" required placeholder="例: エアーびんよよ&#10;-# ちいかわ"></textarea>
+          <div class="link-wrap-helper" id="wrapSingleLinkHelper">
+            <input type="url" id="inputSingleLinkUrl" class="text-input compact-url-input" placeholder="任意：埋め込みURLを貼って「リンク化」を押すと [単語](URL) に整形">
+            <label class="inline-check" title="『[単語](URL)』のように二重鉤括弧で囲みます">
+              <input type="checkbox" id="chkWrapDoubleBracket" checked>
+              <span>『』</span>
+            </label>
+            <button type="button" class="btn-mini" id="btnApplySingleLink">リンク化</button>
+          </div>
         </div>
 
         <div class="form-field">
@@ -225,6 +244,75 @@
           </div>
         </div>
       </form>
+
+      <!-- 一括登録パネル（テキスト複数行 / .txt 読込 / 行ごとの補足調整 / pcolon初出確認） -->
+      <div id="bulkAddPanel" class="modal-body" hidden>
+        <div class="form-field">
+          <div class="label-row">
+            <label for="bulkTextInput">単語リスト（1行1単語・読み指定は「単語 / よみ」・途中に「# 補足名」でグループ切替可）</label>
+            <label class="btn-mini file-pick-btn">
+              .txt 読込
+              <input type="file" id="inputBulkTxtFile" accept=".txt,.csv,text/plain" hidden>
+            </label>
+          </div>
+          <textarea
+            id="bulkTextInput"
+            class="textarea-input bulk-textarea"
+            rows="6"
+            placeholder="例:&#10;# にじイカ祭り2026&#10;エアーびんよよ&#10;緑一色 / おーるぐりーん&#10;# 補足なしに戻す場合は「#」だけ書く&#10;#&#10;単発の単語"
+          ></textarea>
+        </div>
+
+        <div class="bulk-options-row">
+          <div class="bulk-note-input-wrap">
+            <label for="bulkCommonNote">共通の補足（任意・空欄可）</label>
+            <input type="text" id="bulkCommonNote" class="text-input" placeholder="例: にじイカ祭り2026（後で各行ごとに消去・変更可能）">
+          </div>
+          <label class="inline-check" title="ONにすると補足がある行のコピー全文にも「-# 補足」を自動追記します">
+            <input type="checkbox" id="chkBulkAppendNoteToRaw" checked>
+            <span>全文にも -# 補足</span>
+          </label>
+          <label class="inline-check" title="「単語 https://...」と書いた行を自動で『[単語](URL)』形式に整形します">
+            <input type="checkbox" id="chkBulkLinkBracket" checked>
+            <span>URL行を『[]()』化</span>
+          </label>
+          <button type="button" class="btn btn-accent" id="btnAnalyzeBulk">読みを解析して確認</button>
+        </div>
+
+        <!-- 解析＆初出確認プレビュー領域 -->
+        <div id="bulkPreviewSection" class="bulk-preview-section" hidden>
+          <div class="bulk-preview-toolbar">
+            <span class="meta-note" id="bulkPreviewHint">
+              登録する行にチェックを入れ、必要に応じて読みや補足を個別に調整してください。
+            </span>
+            <span class="count-meta tabular" id="bulkSelectedCountLabel">0 件選択中</span>
+          </div>
+
+          <div class="bulk-preview-table-wrap">
+            <table class="bulk-preview-table">
+              <thead>
+                <tr>
+                  <th style="width:30px;"><input type="checkbox" id="chkBulkToggleAll" checked title="全選択/解除"></th>
+                  <th>単語</th>
+                  <th style="width:155px;">読み（編集可）</th>
+                  <th style="width:140px;">補足（個別変更/消去可）</th>
+                  <th style="width:86px;">始→終</th>
+                  <th class="pcolon-col" style="width:88px;">初出確認</th>
+                </tr>
+              </thead>
+              <tbody id="bulkPreviewBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <span class="meta-note tabular" id="bulkStatusMsg"></span>
+          <div class="modal-footer-right">
+            <button type="button" class="btn" data-close-modal="wordModal">キャンセル</button>
+            <button type="button" class="btn btn-accent" id="btnCommitBulk" disabled>選択した単語を一括登録</button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -250,6 +338,14 @@
           <input type="password" id="inputPasscode" class="text-input" placeholder="configシートのAPI_PASSCODE">
         </div>
 
+        <div class="form-field">
+          <label>表示・補助オプション</label>
+          <label class="inline-check">
+            <input type="checkbox" id="chkShowPcolonBtn">
+            <span>単語追加・一括登録画面に「初出確認 ↗ (pcolon.jp)」ボタンを表示する</span>
+          </label>
+        </div>
+
         <div class="import-box">
           <div class="import-box-title">JSON一括インポート（任意）</div>
           <div class="import-controls">
@@ -270,6 +366,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261220"></script>
+  <script src="./app.js?v=20261221_2"></script>
 </body>
 </html>
