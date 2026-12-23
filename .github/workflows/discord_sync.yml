@@ -1,0 +1,29 @@
+name: Sync Discord Shiritori Words to Google Sheet
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install httpx janome jaconv
+
+      - name: Run live Discord to Google Sheet reconciliation
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          GAS_WEBAPP_URL: ${{ secrets.GAS_WEBAPP_URL }}
+          API_PASSCODE: ${{ secrets.API_PASSCODE }}
+        run: python tools/sync_discord_live.py
