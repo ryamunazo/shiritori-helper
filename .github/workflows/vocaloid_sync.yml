@@ -1,0 +1,44 @@
+name: Sync Vocaloid Shiritori DB to GitHub Pages
+
+on:
+  schedule:
+    # 毎週月曜 01:00 JST (= 日曜 16:00 UTC) に自動実行（本家月曜0:00更新の1時間後）
+    - cron: "0 16 * * 0"
+  workflow_dispatch:
+    # GitHub画面の「Run workflow」からいつでも手動で即時実行可能
+
+permissions:
+  contents: write
+
+jobs:
+  build_and_push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install gspread google-auth httpx janome jaconv alkana
+
+      - name: Build Vocaloid JSON database
+        env:
+          VOCALOID_SA_JSON: ${{ secrets.VOCALOID_SA_JSON }}
+          VOCALOID_OUT_PATH: voca_data/vocaloid_db.json
+        run: python tools/build_vocaloid_data.py
+
+      - name: Commit and push if updated
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet voca_data/vocaloid_db.json; then
+            echo "No changes in vocaloid_db.json"
+            exit 0
+          fi
+          git add voca_data/vocaloid_db.json
+          git commit -m "Auto-update vocaloid_db.json from Google Sheet"
+          git push
