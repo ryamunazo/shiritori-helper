@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>ボカロしりとりDB — 初出しりとり索引</title>
+  <meta name="theme-color" content="#FFFFFF">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css?v=20261225_voca2">
+</head>
+<body class="voca-page">
+  <div class="page-shell">
+    <!-- スリム1行ヘッダー -->
+    <header class="site-header">
+      <div class="header-left">
+        <span class="voca-brand-title">ボカロDB</span>
+        <div class="header-metrics tabular" aria-label="登録状況">
+          <span>総数 <strong id="vMetricTotal">-</strong></span>
+          <span class="sep">/</span>
+          <span>OK <strong id="vMetricOk">0</strong></span>
+          <span class="sep">/</span>
+          <span>使用済 <strong id="vMetricUsed">0</strong></span>
+          <span class="sep">/</span>
+          <span>NG <strong id="vMetricNg">0</strong></span>
+        </div>
+      </div>
+
+      <div class="action-group">
+        <a href="./index.html" class="btn btn-nav-switch" title="個人ストックの初出しりとり台帳へ移動">← 個人ストック</a>
+        <button type="button" class="btn" id="btnVocaSync">同期</button>
+        <button type="button" class="btn" id="btnVocaSettings">設定</button>
+      </div>
+    </header>
+
+    <!-- 使用直後の Undo バー -->
+    <div class="undo-bar" id="vUndoBar" hidden role="status" aria-live="polite">
+      <div class="undo-info">
+        <span class="undo-status" id="vUndoStatusText">コピー・使用記録済</span>
+        <code class="undo-word tabular" id="vUndoWordPreview"></code>
+      </div>
+      <div class="undo-actions">
+        <button type="button" class="btn btn-accent" id="btnVocaUndo">取り消す</button>
+        <button type="button" class="btn-text" id="btnVocaDismissUndo" aria-label="閉じる">✕</button>
+      </div>
+    </div>
+
+    <!-- 通知バー -->
+    <div class="notice-strip" id="vNoticeStrip" hidden role="alert">
+      <span id="vNoticeText"></span>
+      <button type="button" class="btn-text" id="btnVocaCloseNotice">閉じる</button>
+    </div>
+
+    <!-- メイン：PC2カラム / スマホ上下同時表示（画面遷移なし） -->
+    <main class="workspace-grid voca-workspace" id="vocaWorkspace">
+      <!-- 左（スマホは上）：五十音マトリクス -->
+      <section class="pane matrix-pane voca-matrix-pane" id="vocaMatrixPane" aria-label="ボカロ五十音索引">
+        <div class="matrix-toolbar">
+          <div class="segmented-control" role="tablist" aria-label="集計軸">
+            <button type="button" class="seg-btn is-active" data-vaxis="head1">頭文字</button>
+            <button type="button" class="seg-btn" data-vaxis="tail1">終わりの文字</button>
+            <button type="button" class="seg-btn" data-vaxis="pre_n_char">ん直前の文字</button>
+          </div>
+
+          <div class="matrix-toolbar-right">
+            <div class="segmented-control n-mode-seg" id="vWrapNFilter" role="tablist" aria-label="ん終わり絞り込み">
+              <button type="button" class="seg-btn is-active" data-vnmode="all" title="ん終わりを含むすべて">両方</button>
+              <button type="button" class="seg-btn" data-vnmode="no_n" title="ん終わりの曲を除外">ん無</button>
+              <button type="button" class="seg-btn" data-vnmode="only_n" title="ん終わりの曲のみ表示">ん終</button>
+            </div>
+            <button type="button" class="sum-cell-btn" id="btnVocaTotalCell" title="選択中の文字条件を全解除">
+              <span class="sc-num tabular" id="vMatrixTotalCount">0</span>
+              <span class="sc-lbl">計</span>
+            </button>
+            <button type="button" class="btn-mini voca-fold-btn" id="btnToggleVocaMatrix" aria-expanded="true">表をたたむ</button>
+          </div>
+        </div>
+
+        <div class="voca-matrix-body" id="vocaMatrixBody">
+          <!-- スマホ幅用 5列×2ブロック切替タブ -->
+          <div class="mobile-half-tabs" id="vMobileHalfTabs" role="tablist" aria-label="五十音ブロック切替">
+            <button type="button" class="mhalf-btn is-active" data-vmhalf="right">あ〜な・濁音</button>
+            <button type="button" class="mhalf-btn" data-vmhalf="left">は〜わ・半濁・ん終</button>
+          </div>
+
+          <div id="vMatricesContainer" class="gojuon-stage"></div>
+        </div>
+      </section>
+
+      <!-- 右（スマホは下）：楽曲一覧（画面遷移なしで即更新） -->
+      <section class="pane words-pane voca-words-pane" id="vocaWordsPane" aria-label="該当楽曲一覧">
+        <div class="words-pane-header">
+          <div class="selected-heading-row">
+            <div class="heading-left-wrap">
+              <h2 class="pane-heading" id="vSelectedKanaTitle">読み込み中...</h2>
+              <div class="voca-active-chips" id="vActiveChips"></div>
+              <button type="button" class="btn-text" id="btnVocaClearSel" hidden>全解除</button>
+            </div>
+            <div class="heading-right-wrap">
+              <span class="count-meta tabular" id="vSelectedKanaCount">0 件</span>
+            </div>
+          </div>
+
+          <!-- ボカロ専用：状態フィルタ ＋ 並び替え ＋ シャッフル -->
+          <div class="voca-filter-bar">
+            <select id="selVocaStatus" class="select-input voca-select" aria-label="初出状態フィルタ">
+              <option value="active">未確認含む（初出OK優先）</option>
+              <option value="ok">初出OKのみ</option>
+              <option value="unverified">未確認のみ</option>
+              <option value="used">使用済</option>
+              <option value="ng">既出NG</option>
+            </select>
+
+            <select id="selVocaSort" class="select-input voca-select" aria-label="並び替え">
+              <option value="newest">新曲順 (初出率高め)</option>
+              <option value="longest">長いタイトル順</option>
+              <option value="random">ランダム</option>
+              <option value="reading">五十音順</option>
+            </select>
+
+            <button type="button" class="btn-mini" id="btnVocaReshuffle" title="ランダム順をシャッフル" hidden>シャッフル</button>
+          </div>
+
+          <div class="filter-copy-row">
+            <input
+              type="search"
+              id="inputVocaSearch"
+              class="text-input compact-search"
+              placeholder="曲名・読み・ボカロPで絞り込み"
+              autocomplete="off"
+            >
+            <label class="inline-check compact-check" title="OFFにするとボカロPの行(-#)を除き曲名行のみコピーします">
+              <input type="checkbox" id="chkVocaCopyFull" checked>
+              <span>P名もコピー</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="word-list" id="vocaSongList" role="list">
+          <div class="empty-state">ボカロ楽曲データ（約6.7万曲）を読み込んでいます...</div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span class="meta-note" id="vConnectionModeLabel">ボカロDB: ローカルステータス保存モード</span>
+      <span class="meta-note tabular" id="vDataGeneratedAt">-</span>
+    </footer>
+  </div>
+
+  <!-- モーダル：ボカロ用GAS接続設定 -->
+  <div class="modal-backdrop" id="vSettingsModal" hidden>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="vSettingsTitle">
+      <div class="modal-header">
+        <h2 class="pane-heading" id="vSettingsTitle">ボカロDB 同期設定</h2>
+        <button type="button" class="btn-text" data-close-vmodal="vSettingsModal">閉じる</button>
+      </div>
+      <form id="vSettingsForm" class="modal-body">
+        <p class="meta-note">
+          ボカロ用スプレッドシートにデプロイした <code>VocaloidCode.gs</code> のURLと合言葉を設定すると、<code>used</code>（J列）と <code>shoshutsu_status</code>（K列）がPC・スマホ間で即時同期されます。未設定でも端末内に保存して試せます。
+        </p>
+
+        <div class="form-field">
+          <label for="inputVocaGasUrl">ボカロ用 GAS ウェブアプリ URL</label>
+          <input type="url" id="inputVocaGasUrl" class="text-input" placeholder="https://script.google.com/macros/s/xxxxxx/exec">
+        </div>
+
+        <div class="form-field">
+          <label for="inputVocaPasscode">合言葉（API_PASSCODE）</label>
+          <input type="password" id="inputVocaPasscode" class="text-input" placeholder="voca_configシートのAPI_PASSCODE">
+        </div>
+
+        <div class="form-field">
+          <label>表示・補助オプション</label>
+          <label class="inline-check">
+            <input type="checkbox" id="chkVocaShowPcolon">
+            <span>各曲に「初出 ↗ (pcolon.jp)」確認ボタンを表示する</span>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-text" id="btnVocaResetLocal">端末の仮フラグを消去</button>
+          <div class="modal-footer-right">
+            <button type="button" class="btn" data-close-vmodal="vSettingsModal">キャンセル</button>
+            <button type="submit" class="btn btn-accent">設定を保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./vocaloid.js?v=20261225_voca2"></script>
+</body>
+</html>

@@ -7,10 +7,16 @@ from pathlib import Path
 import re
 import sys
 from typing import Any
+import unicodedata
 
 import httpx
 import jaconv
 from janome.tokenizer import Tokenizer
+
+try:
+    import alkana
+except ImportError:
+    alkana = None
 
 JST = timezone(timedelta(hours=9))
 SCRIPT_DIR = Path(__file__).resolve().parent
@@ -42,14 +48,185 @@ LETTER_READINGS = {
 }
 
 ENGLISH_WORD_DICT = {
-    "mv": "えむぶい", "pv": "ぴーぶい", "sns": "えすえぬえす",
+    "mv": "えむぶい", "pv": "ぴーぶい", "sns": "えすえぬえす", "bgm": "びーじーえむ",
+    "vs": "ぶいえす", "ng": "えぬじー", "ok": "おーけー", "op": "おーぴー", "ed": "いーでぃー",
+    "cm": "しーえむ", "tv": "てれび", "cd": "しーでぃー", "dvd": "でぃーぶいでぃー", "bd": "びーでぃー",
+    "pc": "ぴーしー", "vr": "ぶいあーる", "ar": "えーあーる", "ai": "えーあい", "ui": "ゆーあい",
+    "id": "あいでぃー", "url": "ゆーあーるえる", "hp": "えいちぴー", "mp": "えむぴー",
+    "rpg": "あーるぴーじー", "fps": "えふぴーえす", "rta": "あーるてぃーえー", "trpg": "てぃーあーるぴーじー",
+    "npc": "えぬぴーしー", "dlc": "でぃーえるしー", "ost": "おーえすてぃー", "dj": "でぃーじぇー",
+    "mc": "えむしー", "jk": "じぇーけー", "ntr": "えぬてぃーあーる", "ssr": "えすえすあーる",
     "vtuber": "ぶいちゅーばー", "youtuber": "ゆーちゅーばー", "youtube": "ゆーちゅーぶ",
+    "vocaloid": "ぼーかろいど", "miku": "みく", "niconico": "にこにこ",
+    "discord": "でぃすこーど", "twitter": "ついったー", "google": "ぐーぐる", "github": "ぎっとはぶ",
+    "minecraft": "まいんくらふと", "pokemon": "ぽけもん", "splatoon": "すぷらとぅーん",
+    "tiktok": "てぃっくとっく", "instagram": "いんすたぐらむ", "line": "らいん",
+    "ver": "ばーじょん", "feat": "ふぃーちゃりんぐ", "remix": "りみっくす", "live": "らいぶ",
     "ice": "あいす", "pitcher": "ぴっちゃー", "yeah": "いえー", "site": "さいと",
     "my": "まい", "telepathy": "てれぱしー", "loser": "るーざー", "bait": "べいと",
     "bottles": "ぼとるず", "of": "おぶ", "beer": "びあ", "kappo": "かっぽ",
     "miko": "みこ", "tendoshi": "てんどし", "at": "あっと", "in": "いん",
     "the": "ざ", "let": "れっと", "me": "みー", "show": "しょー", "you": "ゆー",
 }
+
+ROMAJI_TABLE = [
+    ("ltsu", "っ"), ("xtsu", "っ"),
+    ("kya", "きゃ"), ("kyu", "きゅ"), ("kyo", "きょ"),
+    ("sha", "しゃ"), ("shu", "しゅ"), ("sho", "しょ"), ("shi", "し"),
+    ("cha", "ちゃ"), ("chu", "ちゅ"), ("cho", "ちょ"), ("chi", "ち"),
+    ("tsu", "つ"),
+    ("nya", "にゃ"), ("nyu", "にゅ"), ("nyo", "にょ"),
+    ("hya", "ひゃ"), ("hyu", "ひゅ"), ("hyo", "ひょ"),
+    ("mya", "みゃ"), ("myu", "みゅ"), ("myo", "みょ"),
+    ("rya", "りゃ"), ("ryu", "りゅ"), ("ryo", "りょ"),
+    ("gya", "ぎゃ"), ("gyu", "ぎゅ"), ("gyo", "ぎょ"),
+    ("ja", "じゃ"), ("ju", "じゅ"), ("jo", "じょ"), ("ji", "じ"),
+    ("bya", "びゃ"), ("byu", "びゅ"), ("byo", "びょ"),
+    ("pya", "ぴゃ"), ("pyu", "ぴゅ"), ("pyo", "ぴょ"),
+    ("fa", "ふぁ"), ("fi", "ふぃ"), ("fe", "ふぇ"), ("fo", "ふぉ"), ("fu", "ふ"),
+    ("va", "ゔぁ"), ("vi", "ゔぃ"), ("vu", "ゔ"), ("ve", "ゔぇ"), ("vo", "ゔぉ"),
+    ("ka", "か"), ("ki", "き"), ("ku", "く"), ("ke", "け"), ("ko", "こ"),
+    ("sa", "さ"), ("si", "し"), ("su", "す"), ("se", "せ"), ("so", "そ"),
+    ("ta", "た"), ("ti", "ち"), ("tu", "つ"), ("te", "て"), ("to", "と"),
+    ("na", "な"), ("ni", "に"), ("nu", "ぬ"), ("ne", "ね"), ("no", "の"),
+    ("ha", "は"), ("hi", "ひ"), ("hu", "ふ"), ("he", "へ"), ("ho", "ほ"),
+    ("ma", "ま"), ("mi", "み"), ("mu", "む"), ("me", "め"), ("mo", "も"),
+    ("ya", "や"), ("yu", "ゆ"), ("yo", "よ"),
+    ("ra", "ら"), ("ri", "り"), ("ru", "る"), ("re", "れ"), ("ro", "ろ"),
+    ("wa", "わ"), ("wo", "を"),
+    ("ga", "が"), ("gi", "ぎ"), ("gu", "ぐ"), ("ge", "げ"), ("go", "ご"),
+    ("za", "ざ"), ("zi", "じ"), ("zu", "ず"), ("ze", "ぜ"), ("zo", "ぞ"),
+    ("da", "だ"), ("di", "ぢ"), ("du", "づ"), ("de", "で"), ("do", "ど"),
+    ("ba", "ば"), ("bi", "び"), ("bu", "ぶ"), ("be", "べ"), ("bo", "ぼ"),
+    ("pa", "ぱ"), ("pi", "ぴ"), ("pu", "ぷ"), ("pe", "ぺ"), ("po", "ぽ"),
+    ("a", "あ"), ("i", "い"), ("u", "う"), ("e", "え"), ("o", "お"),
+]
+
+PHONICS_RULES = [
+    ("tion", "しょん"), ("sion", "じょん"), ("ight", "あいと"), ("ough", "おー"),
+    ("ious", "あす"), ("eous", "あす"), ("ment", "めんと"), ("ness", "ねす"),
+    ("able", "えいぶる"), ("ible", "いぶる"), ("less", "れす"), ("ful", "ふる"),
+    ("ing", "いんぐ"), ("tch", "っち"), ("dge", "っじ"), ("sch", "しゅ"),
+    ("ph", "ふ"), ("sh", "しゅ"), ("ch", "ち"), ("th", "す"), ("wh", "ほわ"),
+    ("ck", "っく"), ("qu", "く"), ("ng", "んぐ"), ("kn", "ぬ"), ("wr", "ら"),
+    ("ee", "いー"), ("ea", "いー"), ("oo", "うー"), ("ai", "えい"), ("ay", "えい"),
+    ("au", "おー"), ("aw", "おー"), ("ou", "あう"), ("ow", "おう"), ("oi", "おい"),
+    ("oy", "おい"), ("ie", "いー"), ("ei", "えい"), ("ar", "あー"), ("er", "あー"),
+    ("ir", "あー"), ("or", "おー"), ("ur", "あー"),
+    ("a", "あ"), ("b", "ぶ"), ("c", "く"), ("d", "ど"), ("e", "え"),
+    ("f", "ふ"), ("g", "ぐ"), ("h", "は"), ("i", "い"), ("j", "じ"),
+    ("k", "く"), ("l", "る"), ("m", "む"), ("n", "ん"), ("o", "お"),
+    ("p", "ぷ"), ("q", "く"), ("r", "る"), ("s", "す"), ("t", "と"),
+    ("u", "う"), ("v", "ぶ"), ("w", "う"), ("x", "くす"), ("y", "い"), ("z", "ず"),
+]
+
+
+def try_romaji_to_hira(word: str) -> str | None:
+    s = word.lower()
+    if not s or not re.fullmatch(r"[a-z]+", s):
+        return None
+    out: list[str] = []
+    i = 0
+    n = len(s)
+    while i < n:
+        # 促音（同じ子音の連続：kk, pp, tt 等、nn除く）
+        if i + 1 < n and s[i] == s[i + 1] and s[i] not in "aeioun":
+            out.append("っ")
+            i += 1
+            continue
+        # 撥音 n（次が母音・yでない、または末尾）
+        if s[i] == "n":
+            if i + 1 == n or (s[i + 1] not in "aeiouy" and s[i + 1] != "n"):
+                out.append("ん")
+                i += 1
+                continue
+            if i + 1 < n and s[i + 1] == "n":
+                out.append("ん")
+                i += 2
+                continue
+        matched = False
+        for rom, kana in ROMAJI_TABLE:
+            if s.startswith(rom, i):
+                out.append(kana)
+                i += len(rom)
+                matched = True
+                break
+        if not matched:
+            return None
+    return "".join(out)
+
+
+def approx_english_phonics(word: str) -> str:
+    s = word.lower()
+    # 語末のサイレントeを軽く処理
+    if len(s) >= 4 and s.endswith("e") and s[-2] not in "aeiouy":
+        s = s[:-1]
+    out: list[str] = []
+    i = 0
+    n = len(s)
+    while i < n:
+        matched = False
+        for pat, kana in PHONICS_RULES:
+            if s.startswith(pat, i):
+                out.append(kana)
+                i += len(pat)
+                matched = True
+                break
+        if not matched:
+            i += 1
+    return normalize_kana_string("".join(out))
+
+
+def split_camel_english(seg: str) -> list[str]:
+    if seg.lower() in ENGLISH_WORD_DICT:
+        return [seg]
+    parts = re.findall(r"[A-Z]+(?=[A-Z][a-z]|$)|[A-Z]?[a-z]+|[A-Z]+", seg)
+    return parts if parts else [seg]
+
+
+def english_token_to_hira(seg: str) -> tuple[str, bool]:
+    """英字トークンを自然なひらがな読みへ変換。(reading, needs_review)"""
+    parts = split_camel_english(seg)
+    readings: list[str] = []
+    needs_review = False
+
+    for part in parts:
+        low = part.lower()
+        if low in ENGLISH_WORD_DICT:
+            readings.append(ENGLISH_WORD_DICT[low])
+            continue
+
+        # 1. alkana（約13万語のCMU発音ベース英和辞書）
+        if alkana is not None:
+            kana = alkana.get_kana(low)
+            if not kana and len(low) > 3 and low.endswith("s"):
+                base = alkana.get_kana(low[:-1])
+                if base:
+                    kana = base + "ズ"
+            if kana:
+                readings.append(normalize_kana_string(kana))
+                continue
+
+        # 2. 全大文字の短い略語（2〜4文字、例: BGM, CPU, GBA）はアルファベット読み
+        if part.isupper() and 1 <= len(part) <= 4:
+            readings.append("".join(LETTER_READINGS.get(c, "") for c in low))
+            continue
+
+        # 3. 厳密なローマ字日本語（例: hatsune, kappo, tendoshi）
+        romaji_hira = try_romaji_to_hira(low)
+        if romaji_hira:
+            readings.append(romaji_hira)
+            continue
+
+        # 4. 英語フォニックス近似（アルファベット1文字読みより遥かに自然）
+        approx = approx_english_phonics(low)
+        if approx:
+            readings.append(approx)
+        else:
+            readings.append("".join(LETTER_READINGS.get(c, "") for c in low))
+        needs_review = True
+
+    return "".join(readings), needs_review
 
 DIGIT_SINGLE = {
     "0": "ぜろ", "1": "いち", "2": "に", "3": "さん", "4": "よん",
@@ -122,6 +299,7 @@ def number_to_japanese_reading(num_str: str) -> str:
 def normalize_kana_string(s: str) -> str:
     if not s:
         return ""
+    s = unicodedata.normalize("NFC", s)
     s = jaconv.h2z(s, kana=True, ascii=False, digit=False)
     s = jaconv.kata2hira(s)
     s = re.sub(r"(?<=[ぁ-んゔ])[〜～~]+", "ー", s)
@@ -157,7 +335,7 @@ def split_main_and_notes(raw_text: str) -> tuple[str, str, list[str]]:
 
 
 def surface_to_hiragana(text: str) -> tuple[str, bool]:
-    s = text.strip()
+    s = unicodedata.normalize("NFC", text.strip())
     s = re.sub(r"\[([^\]]+)\]\(https?://[^\s)]+\)", r"\1", s)
     s = re.sub(r"https?://\S+", "", s)
 
@@ -192,11 +370,10 @@ def surface_to_hiragana(text: str) -> tuple[str, bool]:
 
     for seg in re.findall(r"[A-Za-z]+|\d+|[α-ωΑ-Ω]|[^A-Za-z\dα-ωΑ-Ω]+", s):
         if re.fullmatch(r"[A-Za-z]+", seg):
-            low = seg.lower()
-            if low in ENGLISH_WORD_DICT:
-                token_readings.append(ENGLISH_WORD_DICT[low])
-            else:
-                token_readings.append("".join(LETTER_READINGS.get(c, "") for c in low))
+            en_rd, en_rev = english_token_to_hira(seg)
+            if en_rd:
+                token_readings.append(en_rd)
+            if en_rev:
                 needs_review = True
         elif re.fullmatch(r"\d+", seg):
             token_readings.append(number_to_japanese_reading(seg))

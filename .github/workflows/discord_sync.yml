@@ -18,7 +18,7 @@ jobs:
           python-version: "3.11"
 
       - name: Install dependencies
-        run: pip install httpx janome jaconv
+        run: pip install httpx janome jaconv alkana
 
       - name: Run live Discord to Google Sheet reconciliation
         env:

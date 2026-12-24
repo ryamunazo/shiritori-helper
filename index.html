@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261221_2">
+  <link rel="stylesheet" href="./style.css?v=20261225_voca3">
 </head>
 <body>
   <div class="page-shell">
@@ -33,6 +33,7 @@
       </div>
 
       <div class="action-group">
+        <a href="./vocaloid.html" class="btn btn-nav-switch" title="ボカロ曲6.7万件DBへ移動">ボカロDB →</a>
         <button type="button" class="btn" id="btnOpenAdd" title="新しい単語を手動追加">＋ 追加</button>
         <button type="button" class="btn" id="btnSyncDiscord" title="スプレッドシート最新読込 / Discord同期">同期</button>
         <button type="button" class="btn" id="btnOpenSettings" title="スプレッドシート接続設定">設定</button>
@@ -69,10 +70,11 @@
           </div>
 
           <div class="toolbar-right-meta">
-            <label class="inline-check" id="wrapExcludeN" title="頭文字で探す際、「ん」で終わる単語を集計・一覧から除外します">
-              <input type="checkbox" id="chkExcludeN">
-              <span>ん終除外</span>
-            </label>
+            <div class="segmented-control n-mode-seg" id="wrapNFilter" role="tablist" aria-label="ん終わり絞り込み">
+              <button type="button" class="seg-btn is-active" data-nmode="all" title="ん終わりを含むすべて">両方</button>
+              <button type="button" class="seg-btn" data-nmode="no_n" title="ん終わりの単語を除外">ん無</button>
+              <button type="button" class="seg-btn" data-nmode="only_n" title="ん終わりの単語のみ表示">ん終</button>
+            </div>
             <button type="button" class="sum-cell-btn" id="btnTotalCell" title="クリックで全件表示">
               <span class="sc-num tabular" id="matrixTotalCount">0</span>
               <span class="sc-lbl">計</span>
@@ -341,6 +343,10 @@
         <div class="form-field">
           <label>表示・補助オプション</label>
           <label class="inline-check">
+            <input type="checkbox" id="chkSettingsPinMatrix">
+            <span>スマホ・細窓で文字を押しても五十音表を閉じない（上下同時表示）</span>
+          </label>
+          <label class="inline-check">
             <input type="checkbox" id="chkShowPcolonBtn">
             <span>単語追加・一括登録画面に「初出確認 ↗ (pcolon.jp)」ボタンを表示する</span>
           </label>
@@ -366,6 +372,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261221_2"></script>
+  <script src="./app.js?v=20261225_3"></script>
 </body>
 </html>

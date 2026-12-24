@@ -11,7 +11,7 @@ const STORAGE_KEYS = {
   WORDS_CACHE: "shiritori_words_cache_v1",
   LAST_SYNC: "shiritori_last_sync_v1",
   COPY_FULL: "shiritori_copy_full_v1",
-  EXCLUDE_N: "shiritori_exclude_n_v1",
+  N_FILTER: "shiritori_n_filter_v1",
   SHOW_PCOLON: "shiritori_show_pcolon_v1",
 };
 
@@ -130,13 +130,163 @@ const VALID_KANA_SET = new Set(
 );
 
 const ENGLISH_DICT = {
-  mv: "えむぶい", pv: "ぴーぶい", sns: "えすえぬえす",
+  mv: "えむぶい", pv: "ぴーぶい", sns: "えすえぬえす", bgm: "びーじーえむ",
+  vs: "ぶいえす", ng: "えぬじー", ok: "おーけー", op: "おーぴー", ed: "いーでぃー",
+  cm: "しーえむ", tv: "てれび", cd: "しーでぃー", dvd: "でぃーぶいでぃー", bd: "びーでぃー",
+  pc: "ぴーしー", vr: "ぶいあーる", ar: "えーあーる", ai: "えーあい", ui: "ゆーあい",
+  id: "あいでぃー", url: "ゆーあーるえる", hp: "えいちぴー", mp: "えむぴー",
+  rpg: "あーるぴーじー", fps: "えふぴーえす", rta: "あーるてぃーえー", trpg: "てぃーあーるぴーじー",
+  npc: "えぬぴーしー", dlc: "でぃーえるしー", ost: "おーえすてぃー", dj: "でぃーじぇー",
+  mc: "えむしー", jk: "じぇーけー", ntr: "えぬてぃーあーる", ssr: "えすえすあーる",
   vtuber: "ぶいちゅーばー", youtuber: "ゆーちゅーばー", youtube: "ゆーちゅーぶ",
+  vocaloid: "ぼーかろいど", miku: "みく", niconico: "にこにこ",
+  discord: "でぃすこーど", twitter: "ついったー", google: "ぐーぐる", github: "ぎっとはぶ",
+  minecraft: "まいんくらふと", pokemon: "ぽけもん", splatoon: "すぷらとぅーん",
+  tiktok: "てぃっくとっく", instagram: "いんすたぐらむ", line: "らいん",
+  apple: "あっぷる", bit: "びっと", atmosphere: "あともすふぃあ",
+  ver: "ばーじょん", feat: "ふぃーちゃりんぐ", remix: "りみっくす", live: "らいぶ",
+  music: "みゅーじっく", song: "そんぐ", video: "びでお", game: "げーむ",
+  world: "わーるど", star: "すたー", moon: "むーん", night: "ないと", day: "でい",
+  love: "らぶ", heart: "はーと", dream: "どりーむ", sky: "すかい", blue: "ぶるー",
+  red: "れっど", black: "ぶらっく", white: "ほわいと", dark: "だーく", light: "らいと",
+  time: "たいむ", life: "らいふ", dead: "でっど", girl: "がーる", boy: "ぼーい",
+  king: "きんぐ", queen: "くいーん", hero: "ひーろー", magic: "まじっく",
   ice: "あいす", pitcher: "ぴっちゃー", yeah: "いえー", site: "さいと",
   my: "まい", telepathy: "てれぱしー", loser: "るーざー", bait: "べいと",
   bottles: "ぼとるず", of: "おぶ", beer: "びあ", kappo: "かっぽ",
   miko: "みこ", tendoshi: "てんどし", at: "あっと", in: "いん",
+  the: "ざ", and: "あんど", for: "ふぉー", you: "ゆー", me: "みー",
+  let: "れっと", show: "しょー", with: "うぃず", from: "ふろむ",
 };
+
+const ROMAJI_TABLE = [
+  ["ltsu", "っ"], ["xtsu", "っ"],
+  ["kya", "きゃ"], ["kyu", "きゅ"], ["kyo", "きょ"],
+  ["sha", "しゃ"], ["shu", "しゅ"], ["sho", "しょ"], ["shi", "し"],
+  ["cha", "ちゃ"], ["chu", "ちゅ"], ["cho", "ちょ"], ["chi", "ち"],
+  ["tsu", "つ"],
+  ["nya", "にゃ"], ["nyu", "にゅ"], ["nyo", "にょ"],
+  ["hya", "ひゃ"], ["hyu", "ひゅ"], ["hyo", "ひょ"],
+  ["mya", "みゃ"], ["myu", "みゅ"], ["myo", "みょ"],
+  ["rya", "りゃ"], ["ryu", "りゅ"], ["ryo", "りょ"],
+  ["gya", "ぎゃ"], ["gyu", "ぎゅ"], ["gyo", "ぎょ"],
+  ["ja", "じゃ"], ["ju", "じゅ"], ["jo", "じょ"], ["ji", "じ"],
+  ["bya", "びゃ"], ["byu", "びゅ"], ["byo", "びょ"],
+  ["pya", "ぴゃ"], ["pyu", "ぴゅ"], ["pyo", "ぴょ"],
+  ["fa", "ふぁ"], ["fi", "ふぃ"], ["fe", "ふぇ"], ["fo", "ふぉ"], ["fu", "ふ"],
+  ["va", "ゔぁ"], ["vi", "ゔぃ"], ["vu", "ゔ"], ["ve", "ゔぇ"], ["vo", "ゔぉ"],
+  ["ka", "か"], ["ki", "き"], ["ku", "く"], ["ke", "け"], ["ko", "こ"],
+  ["sa", "さ"], ["si", "し"], ["su", "す"], ["se", "せ"], ["so", "そ"],
+  ["ta", "た"], ["ti", "ち"], ["tu", "つ"], ["te", "て"], ["to", "と"],
+  ["na", "な"], ["ni", "に"], ["nu", "ぬ"], ["ne", "ね"], ["no", "の"],
+  ["ha", "は"], ["hi", "ひ"], ["hu", "ふ"], ["he", "へ"], ["ho", "ほ"],
+  ["ma", "ま"], ["mi", "み"], ["mu", "む"], ["me", "め"], ["mo", "も"],
+  ["ya", "や"], ["yu", "ゆ"], ["yo", "よ"],
+  ["ra", "ら"], ["ri", "り"], ["ru", "る"], ["re", "れ"], ["ro", "ろ"],
+  ["wa", "わ"], ["wo", "を"],
+  ["ga", "が"], ["gi", "ぎ"], ["gu", "ぐ"], ["ge", "げ"], ["go", "ご"],
+  ["za", "ざ"], ["zi", "じ"], ["zu", "ず"], ["ze", "ぜ"], ["zo", "ぞ"],
+  ["da", "だ"], ["di", "ぢ"], ["du", "づ"], ["de", "で"], ["do", "ど"],
+  ["ba", "ば"], ["bi", "び"], ["bu", "ぶ"], ["be", "べ"], ["bo", "ぼ"],
+  ["pa", "ぱ"], ["pi", "ぴ"], ["pu", "ぷ"], ["pe", "ぺ"], ["po", "ぽ"],
+  ["a", "あ"], ["i", "い"], ["u", "う"], ["e", "え"], ["o", "お"],
+];
+
+const PHONICS_RULES = [
+  ["tion", "しょん"], ["sion", "じょん"], ["ight", "あいと"], ["ough", "おー"],
+  ["ious", "あす"], ["eous", "あす"], ["ment", "めんと"], ["ness", "ねす"],
+  ["able", "えいぶる"], ["ible", "いぶる"], ["less", "れす"], ["ful", "ふる"],
+  ["ing", "いんぐ"], ["tch", "っち"], ["dge", "っじ"], ["sch", "しゅ"],
+  ["ph", "ふ"], ["sh", "しゅ"], ["ch", "ち"], ["th", "す"], ["wh", "ほわ"],
+  ["ck", "っく"], ["qu", "く"], ["ng", "んぐ"], ["kn", "ぬ"], ["wr", "ら"],
+  ["ee", "いー"], ["ea", "いー"], ["oo", "うー"], ["ai", "えい"], ["ay", "えい"],
+  ["au", "おー"], ["aw", "おー"], ["ou", "あう"], ["ow", "おう"], ["oi", "おい"],
+  ["oy", "おい"], ["ie", "いー"], ["ei", "えい"], ["ar", "あー"], ["er", "あー"],
+  ["ir", "あー"], ["or", "おー"], ["ur", "あー"],
+  ["a", "あ"], ["b", "ぶ"], ["c", "く"], ["d", "ど"], ["e", "え"],
+  ["f", "ふ"], ["g", "ぐ"], ["h", "は"], ["i", "い"], ["j", "じ"],
+  ["k", "く"], ["l", "る"], ["m", "む"], ["n", "ん"], ["o", "お"],
+  ["p", "ぷ"], ["q", "く"], ["r", "る"], ["s", "す"], ["t", "と"],
+  ["u", "う"], ["v", "ぶ"], ["w", "う"], ["x", "くす"], ["y", "い"], ["z", "ず"],
+];
+
+function tryRomajiToHira(word) {
+  const s = word.toLowerCase();
+  if (!/^[a-z]+$/.test(s)) return null;
+  const out = [];
+  let i = 0;
+  while (i < s.length) {
+    if (i + 1 < s.length && s[i] === s[i + 1] && !"aeioun".includes(s[i])) {
+      out.push("っ");
+      i++;
+      continue;
+    }
+    if (s[i] === "n") {
+      if (i + 1 === s.length || (!"aeiouy".includes(s[i + 1]) && s[i + 1] !== "n")) {
+        out.push("ん");
+        i++;
+        continue;
+      }
+      if (i + 1 < s.length && s[i + 1] === "n") {
+        out.push("ん");
+        i += 2;
+        continue;
+      }
+    }
+    let matched = false;
+    for (const [rom, kana] of ROMAJI_TABLE) {
+      if (s.startsWith(rom, i)) {
+        out.push(kana);
+        i += rom.length;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) return null;
+  }
+  return out.join("");
+}
+
+function approxEnglishPhonics(word) {
+  let s = word.toLowerCase();
+  if (s.length >= 4 && s.endsWith("e") && !"aeiouy".includes(s[s.length - 2])) {
+    s = s.slice(0, -1);
+  }
+  const out = [];
+  let i = 0;
+  while (i < s.length) {
+    let matched = false;
+    for (const [pat, kana] of PHONICS_RULES) {
+      if (s.startsWith(pat, i)) {
+        out.push(kana);
+        i += pat.length;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) i++;
+  }
+  return normalizeReading(out.join(""));
+}
+
+function englishSegmentToHira(seg) {
+  const lowWhole = seg.toLowerCase();
+  if (ENGLISH_DICT[lowWhole]) return ENGLISH_DICT[lowWhole];
+  const parts = seg.match(/[A-Z]+(?=[A-Z][a-z]|$)|[A-Z]?[a-z]+|[A-Z]+/g) || [seg];
+  return parts
+    .map((part) => {
+      const low = part.toLowerCase();
+      if (ENGLISH_DICT[low]) return ENGLISH_DICT[low];
+      if (part === part.toUpperCase() && part.length >= 1 && part.length <= 4) {
+        return Array.from(low).map((c) => LETTER_MAP[c] || "").join("");
+      }
+      const rom = tryRomajiToHira(low);
+      if (rom) return rom;
+      const ph = approxEnglishPhonics(low);
+      return ph || Array.from(low).map((c) => LETTER_MAP[c] || "").join("");
+    })
+    .join("");
+}
 
 const LETTER_MAP = {
   a: "えー", b: "びー", c: "しー", d: "でぃー", e: "いー", f: "えふ",
@@ -157,7 +307,7 @@ const state = {
   axis: "head1", // "head1" | "tail1" | "pre_n_char"
   kanaGroup: "all", // "all" | "seion" | "dakuon" | "special"
   selectedKana: null, // null = 全件, string = 特定文字, "__UNSET__" = 未設定
-  excludeN: localStorage.getItem(STORAGE_KEYS.EXCLUDE_N) === "1",
+  nFilter: localStorage.getItem(STORAGE_KEYS.N_FILTER) || "all", // "all" | "no_n" | "only_n"
   copyFull: localStorage.getItem(STORAGE_KEYS.COPY_FULL) !== "0",
   pinMatrix: localStorage.getItem("shiritori_pin_matrix_v1") === "1",
   showPcolonBtn: localStorage.getItem(STORAGE_KEYS.SHOW_PCOLON) === "1",
@@ -208,7 +358,7 @@ function kataToHira(str) {
 }
 
 function normalizeReading(str) {
-  let s = kataToHira(String(str || ""));
+  let s = kataToHira(String(str || "").normalize("NFC"));
   s = s.replace(/([ぁ-んゔ])[〜～~]+/g, "$1ー");
   s = s.replace(/ー+/g, "ー");
   return Array.from(s)
@@ -328,6 +478,7 @@ function loadKuromojiTokenizer() {
 async function analyzeRawTextReadingAsync(rawText, useKuromojiIfNeeded = true) {
   const { main_text, note, hints } = splitMainAndNotes(rawText);
   let s = main_text
+    .normalize("NFC")
     .replace(/\[([^\]]+)\]\(https?:\/\/[^\s)]+\)/g, "$1")
     .replace(/https?:\/\/\S+/g, "")
     .replace(/伊っ達さ/g, "いっだてさ");
@@ -379,12 +530,7 @@ async function analyzeRawTextReadingAsync(rawText, useKuromojiIfNeeded = true) {
 
   for (const seg of segments) {
     if (/^[A-Za-z]+$/.test(seg)) {
-      const low = seg.toLowerCase();
-      if (ENGLISH_DICT[low]) {
-        tokenReadings.push(ENGLISH_DICT[low]);
-      } else {
-        tokenReadings.push(Array.from(low).map((c) => LETTER_MAP[c] || "").join(""));
-      }
+      tokenReadings.push(englishSegmentToHira(seg));
     } else if (/^\d+$/.test(seg)) {
       tokenReadings.push(numberToHiragana(seg));
     } else if (LETTER_MAP[seg.toLowerCase()]) {
@@ -558,9 +704,12 @@ function normalizeWordRecord(w) {
 
 async function initApp() {
   document.getElementById("chkCopyFull").checked = state.copyFull;
-  document.getElementById("chkExcludeN").checked = state.excludeN;
+  document.querySelectorAll("[data-nmode]").forEach((b) => {
+    b.classList.toggle("is-active", b.getAttribute("data-nmode") === state.nFilter);
+  });
   const pinChk = document.getElementById("chkPinMatrix");
   if (pinChk) pinChk.checked = state.pinMatrix;
+  document.body.classList.toggle("is-pin-matrix", state.pinMatrix);
   applyPcolonVisibilityUI();
   bindEvents();
 
@@ -627,9 +776,8 @@ function getEligibleUnusedWordsForMatrix() {
     if (state.axis === "pre_n_char") {
       return w.ends_with_n;
     }
-    if (state.axis === "head1" && state.excludeN && w.ends_with_n) {
-      return false;
-    }
+    if (state.nFilter === "no_n" && w.ends_with_n) return false;
+    if (state.nFilter === "only_n" && !w.ends_with_n) return false;
     return true;
   });
 }
@@ -680,7 +828,8 @@ function renderHeaderMetrics() {
     syncSep.hidden = true;
   }
 
-  document.getElementById("wrapExcludeN").hidden = state.axis !== "head1";
+  const nWrap = document.getElementById("wrapNFilter");
+  if (nWrap) nWrap.hidden = state.axis === "pre_n_char";
 }
 
 function createSplitKanaCell(ch, cnt, color) {
@@ -1640,15 +1789,26 @@ function bindEvents() {
     });
   }
 
-  // 「表を常時表示」ピン留めチェック
+  // 「表を常時表示」ピン留めチェック（ヘッダー ＆ 設定モーダル双方向同期）
+  const applyPinMatrix = (checked) => {
+    state.pinMatrix = Boolean(checked);
+    localStorage.setItem("shiritori_pin_matrix_v1", state.pinMatrix ? "1" : "0");
+    document.body.classList.toggle("is-pin-matrix", state.pinMatrix);
+    const c1 = document.getElementById("chkPinMatrix");
+    const c2 = document.getElementById("chkSettingsPinMatrix");
+    if (c1) c1.checked = state.pinMatrix;
+    if (c2) c2.checked = state.pinMatrix;
+    if (state.pinMatrix) state.wordFocusOpen = false;
+    syncFocusModeUI();
+  };
+
   const chkPin = document.getElementById("chkPinMatrix");
   if (chkPin) {
-    chkPin.addEventListener("change", (e) => {
-      state.pinMatrix = e.target.checked;
-      localStorage.setItem("shiritori_pin_matrix_v1", state.pinMatrix ? "1" : "0");
-      if (state.pinMatrix) state.wordFocusOpen = false;
-      syncFocusModeUI();
-    });
+    chkPin.addEventListener("change", (e) => applyPinMatrix(e.target.checked));
+  }
+  const chkSettingsPin = document.getElementById("chkSettingsPinMatrix");
+  if (chkSettingsPin) {
+    chkSettingsPin.addEventListener("change", (e) => applyPinMatrix(e.target.checked));
   }
 
   // 細幅用2ブロック切替タブ
@@ -1661,10 +1821,13 @@ function bindEvents() {
     });
   });
 
-  document.getElementById("chkExcludeN").addEventListener("change", (e) => {
-    state.excludeN = e.target.checked;
-    localStorage.setItem(STORAGE_KEYS.EXCLUDE_N, state.excludeN ? "1" : "0");
-    renderAll();
+  document.querySelectorAll("[data-nmode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.nFilter = btn.getAttribute("data-nmode");
+      localStorage.setItem(STORAGE_KEYS.N_FILTER, state.nFilter);
+      document.querySelectorAll("[data-nmode]").forEach((b) => b.classList.toggle("is-active", b === btn));
+      renderAll();
+    });
   });
 
   document.getElementById("chkCopyFull").addEventListener("change", (e) => {
@@ -1710,6 +1873,8 @@ function bindEvents() {
   document.getElementById("btnOpenSettings").addEventListener("click", () => {
     document.getElementById("inputGasUrl").value = state.gasUrl;
     document.getElementById("inputPasscode").value = state.passcode;
+    const pinSettingChk = document.getElementById("chkSettingsPinMatrix");
+    if (pinSettingChk) pinSettingChk.checked = state.pinMatrix;
     const pcolonChk = document.getElementById("chkShowPcolonBtn");
     if (pcolonChk) pcolonChk.checked = state.showPcolonBtn;
     document.getElementById("importStatusMsg").textContent = "";
