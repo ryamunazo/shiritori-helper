@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261225_voca2">
+  <link rel="stylesheet" href="./style.css?v=20261227_1">
 </head>
 <body class="voca-page">
   <div class="page-shell">
@@ -60,8 +60,9 @@
         <div class="matrix-toolbar">
           <div class="segmented-control" role="tablist" aria-label="集計軸">
             <button type="button" class="seg-btn is-active" data-vaxis="head1">頭文字</button>
-            <button type="button" class="seg-btn" data-vaxis="tail1">終わりの文字</button>
-            <button type="button" class="seg-btn" data-vaxis="pre_n_char">ん直前の文字</button>
+            <button type="button" class="seg-btn" data-vaxis="head2">頭二字</button>
+            <button type="button" class="seg-btn" data-vaxis="tail1">終わり</button>
+            <button type="button" class="seg-btn" data-vaxis="pre_n_char">ん直前</button>
           </div>
 
           <div class="matrix-toolbar-right">
@@ -79,6 +80,12 @@
         </div>
 
         <div class="voca-matrix-body" id="vocaMatrixBody">
+          <!-- 頭二字モードの1文字目選択後バー -->
+          <div class="head2-step-bar" id="vHead2StepBar" hidden>
+            <span class="head2-step-text" id="vHead2StepText"></span>
+            <button type="button" class="btn-mini" id="btnVocaHead2Back">1文字目へ</button>
+          </div>
+
           <!-- スマホ幅用 5列×2ブロック切替タブ -->
           <div class="mobile-half-tabs" id="vMobileHalfTabs" role="tablist" aria-label="五十音ブロック切替">
             <button type="button" class="mhalf-btn is-active" data-vmhalf="right">あ〜な・濁音</button>
@@ -191,6 +198,6 @@
     </div>
   </div>
 
-  <script src="./vocaloid.js?v=20261225_voca2"></script>
+  <script src="./vocaloid.js?v=20261227_3"></script>
 </body>
 </html>

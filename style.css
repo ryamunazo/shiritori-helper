@@ -1438,6 +1438,24 @@ body:not(.show-pcolon-ui) .pcolon-col {
   opacity: 0.75;
 }
 
+.head2-step-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  margin-bottom: 6px;
+  border: 1px solid var(--accent-primary);
+  border-radius: 3px;
+  background-color: var(--accent-soft);
+}
+
+.head2-step-text {
+  font-size: var(--text-meta);
+  font-weight: 600;
+  color: var(--accent-primary);
+}
+
 .voca-ok-badge {
   display: inline-block;
   padding: 1px 5px;

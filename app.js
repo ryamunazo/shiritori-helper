@@ -304,9 +304,10 @@ const state = {
   words: [],
   lastSyncedAt: localStorage.getItem(STORAGE_KEYS.LAST_SYNC) || "",
   activeView: "index", // "index" | "used"
-  axis: "head1", // "head1" | "tail1" | "pre_n_char"
+  axis: "head1", // "head1" | "head2" | "tail1" | "pre_n_char"
   kanaGroup: "all", // "all" | "seion" | "dakuon" | "special"
-  selectedKana: null, // null = 全件, string = 特定文字, "__UNSET__" = 未設定
+  head2First: null, // 頭2文字モードで選択中の1文字目
+  selectedKana: null, // null = 全件, string = 特定文字（head2時は2文字目）, "__UNSET__" = 未設定
   nFilter: localStorage.getItem(STORAGE_KEYS.N_FILTER) || "all", // "all" | "no_n" | "only_n"
   copyFull: localStorage.getItem(STORAGE_KEYS.COPY_FULL) !== "0",
   pinMatrix: localStorage.getItem("shiritori_pin_matrix_v1") === "1",
@@ -784,6 +785,11 @@ function getEligibleUnusedWordsForMatrix() {
 
 function getAxisCharOfWord(word) {
   if (state.axis === "head1") return word.head1 || "";
+  if (state.axis === "head2") {
+    if (!state.head2First) return word.head1 || "";
+    const chars = Array.from(word.reading || "");
+    return chars.length >= 2 ? chars[1] : "";
+  }
   if (state.axis === "tail1") return word.tail1 || "";
   if (state.axis === "pre_n_char") return word.pre_n_char || "";
   return "";
@@ -856,11 +862,33 @@ function createSplitKanaCell(ch, cnt, color) {
   `;
 
   btn.addEventListener("click", () => {
-    if (state.selectedKana === ch) {
+    if (isNEnd) {
+      // 「ん終」セルは 3状態フィルタの「ん終」トグル＋終わり絞り込み自動解除
+      state.nFilter = state.nFilter === "only_n" ? "all" : "only_n";
+      localStorage.setItem(STORAGE_KEYS.N_FILTER, state.nFilter);
+      if (state.nFilter === "only_n" && state.axis === "tail1" && state.selectedKana && state.selectedKana !== "ん") {
+        state.selectedKana = null;
+      }
+      document.querySelectorAll("[data-nmode]").forEach((b) => {
+        b.classList.toggle("is-active", b.getAttribute("data-nmode") === state.nFilter);
+      });
+    } else if (state.axis === "head2" && !state.head2First) {
+      // 頭2文字モード Step1: 1文字目を確定し、表を2文字目カウントへ切り替え
+      state.head2First = ch;
+      state.selectedKana = null;
+      state.wordFocusOpen = false;
+    } else if (state.selectedKana === ch) {
       state.selectedKana = null;
       state.wordFocusOpen = false;
     } else {
       state.selectedKana = ch;
+      if (state.axis === "tail1" && ch !== "ん" && state.nFilter === "only_n") {
+        state.nFilter = "all";
+        localStorage.setItem(STORAGE_KEYS.N_FILTER, "all");
+        document.querySelectorAll("[data-nmode]").forEach((b) => {
+          b.classList.toggle("is-active", b.getAttribute("data-nmode") === "all");
+        });
+      }
       if (cnt > 0 && !state.pinMatrix && window.innerWidth < 780) {
         state.wordFocusOpen = true;
       }
@@ -917,7 +945,26 @@ function buildHalfBoardElement(colsDef, counts, unusedNTotal, extraClass = "") {
 
 function renderMatrices() {
   const container = document.getElementById("matricesContainer");
-  const eligible = getEligibleUnusedWordsForMatrix();
+  let eligible = getEligibleUnusedWordsForMatrix();
+
+  // 頭2文字モードのステップ案内バー更新
+  const h2Bar = document.getElementById("head2StepBar");
+  const h2Text = document.getElementById("head2StepText");
+  const h2Back = document.getElementById("btnHead2Back");
+  if (h2Bar) {
+    const showStep2 = state.axis === "head2" && Boolean(state.head2First);
+    h2Bar.hidden = !showStep2;
+    if (showStep2) {
+      const d1 = state.head2First === "__UNSET__" ? "未確定" : state.head2First;
+      h2Text.textContent = `頭二字：${d1}○`;
+      eligible = eligible.filter((w) =>
+        state.head2First === "__UNSET__"
+          ? !w.head1 || !ALL_DEFINED_KANA.has(w.head1)
+          : w.head1 === state.head2First
+      );
+    }
+  }
+
   const unusedNTotal = state.words.filter((w) => w.status === "unused" && w.ends_with_n).length;
 
   const counts = new Map();
@@ -1000,17 +1047,26 @@ function renderUnusedWordList() {
   const axisName =
     state.axis === "head1"
       ? "頭文字"
+      : state.axis === "head2"
+      ? "頭二字"
       : state.axis === "tail1"
       ? "終わりの文字"
       : "ん直前の文字";
 
   const activeColor = state.selectedKana
     ? (KANA_COLOR_MAP.get(state.selectedKana) || "var(--accent-primary)")
+    : state.axis === "head2" && state.head2First
+    ? (KANA_COLOR_MAP.get(state.head2First) || "var(--accent-primary)")
     : "var(--accent-primary)";
   wordsPane.style.setProperty("--active-row-color", activeColor);
 
   if (state.selectedKana === "__N_END__") {
     titleEl.textContent = "「ん」終わりの保有単語（ん終）";
+    clearBtn.hidden = false;
+  } else if (state.axis === "head2" && state.head2First) {
+    const d1 = state.head2First === "__UNSET__" ? "未" : state.head2First;
+    const d2 = state.selectedKana ? (state.selectedKana === "__UNSET__" ? "未" : state.selectedKana) : "○";
+    titleEl.textContent = `頭二字: 「${d1}${d2}」`;
     clearBtn.hidden = false;
   } else if (state.selectedKana) {
     const disp = state.selectedKana === "__UNSET__" ? "読み未確定" : `「${state.selectedKana}」`;
@@ -1018,7 +1074,9 @@ function renderUnusedWordList() {
     clearBtn.hidden = false;
   } else {
     titleEl.textContent =
-      state.axis === "pre_n_char" ? "「ん」終わりの保有単語" : "すべての保有単語";
+      state.axis === "pre_n_char" || state.nFilter === "only_n"
+        ? "「ん」終わりの保有単語"
+        : "すべての保有単語";
     clearBtn.hidden = true;
   }
 
@@ -1033,6 +1091,13 @@ function renderUnusedWordList() {
 
   const filtered = basePool
     .filter((w) => {
+      if (state.axis === "head2" && state.head2First) {
+        if (state.head2First === "__UNSET__") {
+          if (w.head1 && ALL_DEFINED_KANA.has(w.head1)) return false;
+        } else if (w.head1 !== state.head2First) {
+          return false;
+        }
+      }
       if (state.selectedKana && state.selectedKana !== "__N_END__") {
         const ch = getAxisCharOfWord(w);
         if (state.selectedKana === "__UNSET__") {
@@ -1758,20 +1823,41 @@ function bindEvents() {
     });
   });
 
-  // 集計軸切替（頭文字 / 終わりの文字 / ん直前の文字）
+  // 集計軸切替（頭文字 / 頭2文字 / 終わりの文字 / ん直前の文字）
   document.querySelectorAll("[data-axis]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.axis = btn.getAttribute("data-axis");
-      state.selectedKana = null;
+      const prevAxis = state.axis;
+      const nextAxis = btn.getAttribute("data-axis");
+      state.axis = nextAxis;
+      if (nextAxis === "head2" && prevAxis === "head1" && state.selectedKana && state.selectedKana !== "__N_END__") {
+        // 頭文字で選んだ文字をそのまま頭2文字の1文字目に引き継ぐ
+        state.head2First = state.selectedKana;
+        state.selectedKana = null;
+      } else {
+        state.head2First = null;
+        state.selectedKana = null;
+      }
       document.querySelectorAll("[data-axis]").forEach((b) => b.classList.toggle("is-active", b === btn));
       renderAll();
     });
   });
 
+  const btnHead2Back = document.getElementById("btnHead2Back");
+  if (btnHead2Back) {
+    btnHead2Back.addEventListener("click", () => {
+      state.head2First = null;
+      state.selectedKana = null;
+      state.wordFocusOpen = false;
+      syncFocusModeUI();
+      renderAll();
+    });
+  }
+
   // 「計」セルボタンクリックで全件表示へリセット
   const btnTotalCell = document.getElementById("btnTotalCell");
   if (btnTotalCell) {
     btnTotalCell.addEventListener("click", () => {
+      state.head2First = null;
       state.selectedKana = null;
       state.wordFocusOpen = false;
       syncFocusModeUI();
@@ -1825,6 +1911,10 @@ function bindEvents() {
     btn.addEventListener("click", () => {
       state.nFilter = btn.getAttribute("data-nmode");
       localStorage.setItem(STORAGE_KEYS.N_FILTER, state.nFilter);
+      // ん終を選んだ際は「終わり」の文字絞り込みを自動解除
+      if (state.nFilter === "only_n" && state.axis === "tail1" && state.selectedKana && state.selectedKana !== "ん") {
+        state.selectedKana = null;
+      }
       document.querySelectorAll("[data-nmode]").forEach((b) => b.classList.toggle("is-active", b === btn));
       renderAll();
     });
@@ -1841,6 +1931,7 @@ function bindEvents() {
   });
 
   document.getElementById("btnClearSelection").addEventListener("click", () => {
+    state.head2First = null;
     state.selectedKana = null;
     state.wordFocusOpen = false;
     syncFocusModeUI();

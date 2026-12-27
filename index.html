@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=20261225_voca3">
+  <link rel="stylesheet" href="./style.css?v=20261227_1">
 </head>
 <body>
   <div class="page-shell">
@@ -65,6 +65,7 @@
         <div class="pane-toolbar">
           <div class="segmented-control" role="tablist" aria-label="集計軸">
             <button type="button" class="seg-btn is-active" data-axis="head1">頭文字</button>
+            <button type="button" class="seg-btn" data-axis="head2">頭二字</button>
             <button type="button" class="seg-btn" data-axis="tail1">終わり</button>
             <button type="button" class="seg-btn" data-axis="pre_n_char">ん直前</button>
           </div>
@@ -80,6 +81,12 @@
               <span class="sc-lbl">計</span>
             </button>
           </div>
+        </div>
+
+        <!-- 頭二字モードの1文字目選択後バー -->
+        <div class="head2-step-bar" id="head2StepBar" hidden>
+          <span class="head2-step-text" id="head2StepText"></span>
+          <button type="button" class="btn-mini" id="btnHead2Back">1文字目へ</button>
         </div>
 
         <!-- 細幅（580px以下・スマホやDiscord横の細窓）専用：セルが潰れない5列×2タブ切替 -->
@@ -372,6 +379,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261225_3"></script>
+  <script src="./app.js?v=20261227_3"></script>
 </body>
 </html>

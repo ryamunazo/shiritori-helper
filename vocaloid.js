@@ -109,8 +109,9 @@ const vState = {
   passcode: localStorage.getItem(VOCA_KEYS.PASSCODE) || "",
   songs: [], // [{ wiki, title, prod, reading, head1, tail1, endsN, preN, urlCode, flags, searchHay, rand }]
   songByWiki: new Map(),
-  axis: "head1", // head1 | tail1 | pre_n_char
-  selectedHead: null, // 頭文字フィルタ
+  axis: "head1", // head1 | head2 | tail1 | pre_n_char
+  selectedHead: null, // 頭文字（1文字目）フィルタ
+  selectedHead2: null, // 頭2文字（2文字目）フィルタ
   selectedTail: null, // 終わりの文字フィルタ
   selectedPreN: null, // ん直前の文字フィルタ
   statusFilter: "active", // active | ok | unverified | used | ng
@@ -246,6 +247,7 @@ function parseSongTuple(t, localFlagsMap) {
 
   const chars = Array.from(reading);
   const head1 = chars.length >= 1 ? chars[0] : "";
+  const char2 = chars.length >= 2 ? chars[1] : "";
   const tail1 = chars.length >= 1 ? chars[chars.length - 1] : "";
   const endsN = tail1 === "ん";
   const preN = endsN && chars.length >= 2 ? chars[chars.length - 2] : "";
@@ -256,6 +258,7 @@ function parseSongTuple(t, localFlagsMap) {
     prod,
     reading,
     head1,
+    char2,
     tail1,
     endsN,
     preN,
@@ -359,6 +362,9 @@ function matchesStatusFilter(s) {
 
 function getAxisChar(s) {
   if (vState.axis === "head1") return s.head1;
+  if (vState.axis === "head2") {
+    return vState.selectedHead ? s.char2 : s.head1;
+  }
   if (vState.axis === "tail1") return s.tail1;
   return s.preN;
 }
@@ -371,6 +377,7 @@ function renderAllVoca() {
 
 function getActiveAxisSelection() {
   if (vState.axis === "head1") return vState.selectedHead;
+  if (vState.axis === "head2") return vState.selectedHead ? vState.selectedHead2 : null;
   if (vState.axis === "tail1") return vState.selectedTail;
   return vState.selectedPreN;
 }
@@ -390,19 +397,15 @@ function matchesNFilter(s) {
 
 function matchesCrossAxisFiltersForMatrix(s) {
   // 現在の集計軸「以外」で選択されている文字条件を適用して、組み合わせ可能な件数だけを表に出す
-  if (vState.axis !== "head1" && vState.selectedHead) {
-    if (vState.selectedHead === "__N_END__") {
-      if (!s.endsN) return false;
-    } else if (!matchesCharFilter(s.head1, vState.selectedHead)) {
-      return false;
-    }
+  if (vState.axis === "head2" && vState.selectedHead) {
+    // 頭2文字の2文字目を表示中 → 1文字目条件で絞る
+    if (!matchesCharFilter(s.head1, vState.selectedHead)) return false;
+  } else if (vState.axis !== "head1" && vState.axis !== "head2") {
+    if (vState.selectedHead && !matchesCharFilter(s.head1, vState.selectedHead)) return false;
+    if (vState.selectedHead2 && !matchesCharFilter(s.char2, vState.selectedHead2)) return false;
   }
   if (vState.axis !== "tail1" && vState.selectedTail) {
-    if (vState.selectedTail === "__N_END__") {
-      if (!s.endsN) return false;
-    } else if (!matchesCharFilter(s.tail1, vState.selectedTail)) {
-      return false;
-    }
+    if (!matchesCharFilter(s.tail1, vState.selectedTail)) return false;
   }
   if (vState.axis !== "pre_n_char" && vState.selectedPreN) {
     if (!s.endsN || !matchesCharFilter(s.preN, vState.selectedPreN)) return false;
@@ -454,17 +457,40 @@ function createVocaKanaCell(ch, cnt, color) {
 
   btn.addEventListener("click", () => {
     if (isNEnd) {
-      // 「ん終」セルは3状態フィルタの「ん終」トグルとして動作（頭文字と組み合わせ可能！）
+      // 「ん終」セルは3状態フィルタの「ん終」トグル＋終わり／ん前の自動解除
       vState.nFilter = vState.nFilter === "only_n" ? "all" : "only_n";
       localStorage.setItem(VOCA_KEYS.N_FILTER, vState.nFilter);
+      if (vState.nFilter === "only_n") {
+        vState.selectedTail = null;
+      } else {
+        vState.selectedPreN = null;
+      }
       document.querySelectorAll("[data-vnmode]").forEach((b) => {
         b.classList.toggle("is-active", b.getAttribute("data-vnmode") === vState.nFilter);
       });
     } else if (vState.axis === "head1") {
       vState.selectedHead = vState.selectedHead === ch ? null : ch;
+      vState.selectedHead2 = null;
+    } else if (vState.axis === "head2") {
+      if (!vState.selectedHead) {
+        // 頭2文字 Step1: 1文字目を確定し、表を2文字目カウントへ切替
+        vState.selectedHead = ch;
+        vState.selectedHead2 = null;
+      } else {
+        vState.selectedHead2 = vState.selectedHead2 === ch ? null : ch;
+      }
     } else if (vState.axis === "tail1") {
       vState.selectedTail = vState.selectedTail === ch ? null : ch;
-      if (vState.selectedTail) vState.selectedPreN = null;
+      if (vState.selectedTail) {
+        vState.selectedPreN = null;
+        if (vState.selectedTail !== "ん" && vState.nFilter === "only_n") {
+          vState.nFilter = "all";
+          localStorage.setItem(VOCA_KEYS.N_FILTER, "all");
+          document.querySelectorAll("[data-vnmode]").forEach((b) => {
+            b.classList.toggle("is-active", b.getAttribute("data-vnmode") === "all");
+          });
+        }
+      }
     } else {
       vState.selectedPreN = vState.selectedPreN === ch ? null : ch;
       if (vState.selectedPreN) vState.selectedTail = null;
@@ -507,6 +533,20 @@ function buildVocaHalfBoard(colsDef, counts, nEndTotal, extraClass) {
 
 function renderVocaMatrices() {
   const container = document.getElementById("vMatricesContainer");
+
+  // 頭2文字モードのステップ案内バー更新
+  const h2Bar = document.getElementById("vHead2StepBar");
+  const h2Text = document.getElementById("vHead2StepText");
+  const h2Back = document.getElementById("btnVocaHead2Back");
+  if (h2Bar) {
+    const showStep2 = vState.axis === "head2" && Boolean(vState.selectedHead);
+    h2Bar.hidden = !showStep2;
+    if (showStep2) {
+      const d1 = vState.selectedHead === "__UNSET__" ? "未登録" : vState.selectedHead;
+      h2Text.textContent = `頭二字：${d1}○`;
+    }
+  }
+
   const counts = new Map();
   let eligibleTotal = 0;
   let nEndTotal = 0;
@@ -583,10 +623,19 @@ function renderActiveChips() {
     wrap.appendChild(btn);
   };
 
-  if (vState.selectedHead) {
+  if (vState.selectedHead && vState.selectedHead2) {
+    const d1 = vState.selectedHead === "__UNSET__" ? "未" : vState.selectedHead;
+    const d2 = vState.selectedHead2 === "__UNSET__" ? "未" : vState.selectedHead2;
+    addChip(`頭二字:${d1}${d2}`, () => {
+      vState.selectedHead = null;
+      vState.selectedHead2 = null;
+      renderAllVoca();
+    });
+  } else if (vState.selectedHead) {
     const d = vState.selectedHead === "__UNSET__" ? "未登録" : vState.selectedHead;
     addChip(`頭:${d}`, () => {
       vState.selectedHead = null;
+      vState.selectedHead2 = null;
       renderAllVoca();
     });
   }
@@ -628,7 +677,7 @@ function recomputeAndRenderSongList() {
     : "var(--accent-primary)";
   wordsPane.style.setProperty("--active-row-color", activeColor);
 
-  const hasAnyCond = Boolean(vState.selectedHead || vState.selectedTail || vState.selectedPreN);
+  const hasAnyCond = Boolean(vState.selectedHead || vState.selectedHead2 || vState.selectedTail || vState.selectedPreN);
   titleEl.textContent = hasAnyCond
     ? "絞り込み中"
     : vState.axis === "pre_n_char" || vState.nFilter === "only_n"
@@ -644,6 +693,7 @@ function recomputeAndRenderSongList() {
     if (!matchesStatusFilter(s)) continue;
     if (!matchesNFilter(s)) continue;
     if (vState.selectedHead && !matchesCharFilter(s.head1, vState.selectedHead)) continue;
+    if (vState.selectedHead2 && !matchesCharFilter(s.char2, vState.selectedHead2)) continue;
     if (vState.selectedTail && !matchesCharFilter(s.tail1, vState.selectedTail)) continue;
     if (vState.selectedPreN && (!s.endsN || !matchesCharFilter(s.preN, vState.selectedPreN))) continue;
     if (q && !s.searchHay.includes(q)) continue;
@@ -945,15 +995,42 @@ function closeVModal(id) {
 function bindVocaEvents() {
   document.querySelectorAll("[data-vaxis]").forEach((btn) => {
     btn.addEventListener("click", () => {
-      // 軸を切り替えても選択中の頭文字・終わり文字を保持し、両方同時選択を可能にする！
-      vState.axis = btn.getAttribute("data-vaxis");
+      const prevAxis = vState.axis;
+      const nextAxis = btn.getAttribute("data-vaxis");
+      vState.axis = nextAxis;
+
+      // 「二字」から「頭文字」へ戻した（二字を解除した）際は2文字目絞り込みを自動解除
+      if (prevAxis === "head2" && nextAxis === "head1") {
+        vState.selectedHead2 = null;
+      }
+      // 「ん直前」へ切り替えた際は「終わり」を自動解除
+      if (nextAxis === "pre_n_char") {
+        vState.selectedTail = null;
+      }
+      // 「ん直前」から他タブへ戻した際、ん終モードでなければ「ん前」絞り込みを自動解除
+      if (prevAxis === "pre_n_char" && nextAxis !== "pre_n_char") {
+        if (nextAxis === "tail1" || vState.nFilter !== "only_n") {
+          vState.selectedPreN = null;
+        }
+      }
+
       document.querySelectorAll("[data-vaxis]").forEach((b) => b.classList.toggle("is-active", b === btn));
       renderAllVoca();
     });
   });
 
+  const btnVocaHead2Back = document.getElementById("btnVocaHead2Back");
+  if (btnVocaHead2Back) {
+    btnVocaHead2Back.addEventListener("click", () => {
+      vState.selectedHead = null;
+      vState.selectedHead2 = null;
+      renderAllVoca();
+    });
+  }
+
   document.getElementById("btnVocaTotalCell").addEventListener("click", () => {
     vState.selectedHead = null;
+    vState.selectedHead2 = null;
     vState.selectedTail = null;
     vState.selectedPreN = null;
     renderAllVoca();
@@ -961,6 +1038,7 @@ function bindVocaEvents() {
 
   document.getElementById("btnVocaClearSel").addEventListener("click", () => {
     vState.selectedHead = null;
+    vState.selectedHead2 = null;
     vState.selectedTail = null;
     vState.selectedPreN = null;
     renderAllVoca();
@@ -970,6 +1048,12 @@ function bindVocaEvents() {
     btn.addEventListener("click", () => {
       vState.nFilter = btn.getAttribute("data-vnmode");
       localStorage.setItem(VOCA_KEYS.N_FILTER, vState.nFilter);
+      // ん終を選んだ際は「終わり」を自動解除／ん終を解除した際は「ん前」を自動解除
+      if (vState.nFilter === "only_n") {
+        vState.selectedTail = null;
+      } else {
+        vState.selectedPreN = null;
+      }
       document.querySelectorAll("[data-vnmode]").forEach((b) => b.classList.toggle("is-active", b === btn));
       renderAllVoca();
     });
